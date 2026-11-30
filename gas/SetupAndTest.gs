@@ -5,22 +5,8 @@ function setupCogniora() {
   if(!PropertiesService.getScriptProperties().getProperty("GAS_API_KEY")) PropertiesService.getScriptProperties().setProperty("GAS_API_KEY",randomHex_(24));
   ensureAllSheets_();
   ensureDefaultSettings_();
-  ensureDefaultLevels_();
-  linkBatchLevels_();
   var drive=ensureRootDriveStructure_();
-  return {spreadsheet_id:ss.getId(),drive:drive,api_key_configured:!!PropertiesService.getScriptProperties().getProperty("GAS_API_KEY"),schema_version:"V2"};
-}
-
-
-function ensureDefaultLevels_() {
-  var defaults=[
-    ["SPARK","Spark",1,"Fondasi dan pengenalan bahasa Inggris."],
-    ["FLOW","Flow",2,"Penggunaan bahasa dalam situasi sehari-hari."],
-    ["MASTERY","Mastery",3,"Penerapan bahasa dalam situasi yang lebih kompleks."],
-    ["ZENITH","Zenith",4,"Komunikasi dan penguasaan bahasa tingkat lanjut."]
-  ];
-  var rows=sheetToObjects_("Data_Level");
-  defaults.forEach(function(x){if(!rows.some(function(r){return r.Level_Code===x[0];}))appendObject_("Data_Level",{ID_Level:makeId_("LVL"),Level_Code:x[0],Level_Name:x[1],Order_No:x[2],Description:x[3],Entry_Criteria:"",Completion_Criteria:"",Status:"ACTIVE",Created_At:now_(),Updated_At:now_()});});
+  return {spreadsheet_id:ss.getId(),drive:drive,api_key_configured:!!PropertiesService.getScriptProperties().getProperty("GAS_API_KEY")};
 }
 
 function ensureDefaultSettings_() {

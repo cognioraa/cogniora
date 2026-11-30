@@ -47,7 +47,7 @@ function authSession_(token) {
     if(s.type==="STUDENT"){
       var st=findOne_("Data_Siswa","ID_Siswa",s.userId);
       if(!st || ["ACTIVE","INACTIVE"].indexOf(String(st.Status_Akun))<0) return {authenticated:false};
-      var en=getSelectedStudentEnrollment_(token,st.ID_Siswa), tos=latestTerms_();
+      var en=findBestEnrollment_(st.ID_Siswa), tos=latestTerms_();
       var accepted=tos ? findMany_("Terms_Acceptance","ID_Siswa",st.ID_Siswa).some(function(x){return String(x.Terms_ID)===String(tos.Terms_ID);}) : true;
       return {
         authenticated:true,type:"STUDENT",
@@ -113,7 +113,7 @@ function changePassword_(token,data) {
   var ctx=getAuthContext_(token,"STUDENT"), student=findOne_("Data_Siswa","ID_Siswa",ctx.userId);
   require_(student,"NOT_FOUND","Student not found.");
   var current=String(data.current_password||""), next=String(data.new_password||"");
-  require_(passwordMatches_(student,current),"AUTH_INVALID","Current password is incorrect.");
+  require_(student.Password_Hash===hashPassword_(current,student.Password_Salt),"AUTH_INVALID","Current password is incorrect.");
   require_(next.length>=8,"VALIDATION_ERROR","New password must be at least 8 characters.");
   var salt=randomHex_(16);
   updateObject_("Data_Siswa","ID_Siswa",student.ID_Siswa,{Password_Salt:salt,Password_Hash:hashPassword_(next,salt),Must_Change_Password:false,Updated_At:now_()});

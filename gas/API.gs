@@ -40,11 +40,6 @@ function handleApiResponse_(action,data,sessionToken,apiKey) {
 
 function handleInternalAction_(action,data,sessionToken) {
   data=data||{};
-  // V2 access boundary: legacy admin namespace is Owner-only. Tutors use scoped tutor.* actions.
-  if(action.indexOf("admin.")===0 || action.indexOf("report.export.")===0 || action.indexOf("package.")===0) {
-    var ownerCtx=getAuthContext_(sessionToken,"ADMIN"); assertOwner_(ownerCtx);
-  }
-  if(action.indexOf("tutor.")===0) v2TutorOrOwner_(sessionToken);
   if(action==="public.content") return publicContent_();
   if(action==="public.programs") return publicPrograms_();
   if(action==="public.packages") return publicPackages_();
@@ -61,7 +56,6 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="auth.forgotPassword") return forgotPassword_(data);
   if(action==="auth.resetPassword") return resetPassword_(data);
   if(action==="auth.changePassword") return changePassword_(sessionToken||data.session_token,data);
-  if(action==="auth.admin.changePassword") return adminChangePassword_(sessionToken||data.session_token,data);
   if(action==="auth.termsStatus") return termsStatus_(sessionToken||data.session_token);
   if(action==="auth.acceptTerms") return acceptTerms_(sessionToken||data.session_token,data);
 
@@ -69,14 +63,14 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="student.profile") return studentProfile_(sessionToken);
   if(action==="student.materials") return studentMaterials_(sessionToken,data);
   if(action==="student.material.complete") return completeMaterial_(sessionToken,data);
-  if(action==="student.assignments") return studentAssignments_(getSelectedStudentEnrollment_(sessionToken,getAuthContext_(sessionToken,"STUDENT").userId,data.enrollment_id),data);
+  if(action==="student.assignments") return studentAssignments_(findBestEnrollment_(getAuthContext_(sessionToken,"STUDENT").userId),data);
   if(action==="student.schedule") return studentSchedule_(sessionToken);
   if(action==="student.payments") return studentPayments_(sessionToken);
-  if(action==="student.progress") return learningProgress_(getSelectedStudentEnrollment_(sessionToken,getAuthContext_(sessionToken,"STUDENT").userId,data.enrollment_id));
+  if(action==="student.progress") return learningProgress_(findBestEnrollment_(getAuthContext_(sessionToken,"STUDENT").userId));
   if(action==="student.progress.overview") return studentProgressOverview_(sessionToken);
   if(action==="student.report.months") return studentReportMonths_(sessionToken);
   if(action==="student.report.month") return studentReports_(sessionToken,data.month);
-  if(action==="student.achievements") return studentAchievements_(getSelectedStudentEnrollment_(sessionToken,getAuthContext_(sessionToken,"STUDENT").userId,data.enrollment_id));
+  if(action==="student.achievements") return studentAchievements_(findBestEnrollment_(getAuthContext_(sessionToken,"STUDENT").userId));
   if(action==="student.file") return studentProtectedFile_(sessionToken,data);
   if(action==="student.file.link") return studentMaterialDriveLink_(sessionToken,data);
   if(action==="student.assignment.link") return studentAssignmentDriveLink_(sessionToken,data);
@@ -149,76 +143,6 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="admin.syllabus") return adminSyllabus_(sessionToken,data);
   if(action==="admin.syllabus.save") return adminSaveSyllabus_(sessionToken,data);
   if(action==="admin.syllabus.delete") return adminDeleteSyllabus_(sessionToken,data.id_syllabus);
-
-  // COGNIORA V2 — student enrollment selection and package balance.
-  if(action==="student.enrollments") return studentEnrollments_(sessionToken);
-  if(action==="student.enrollment.select") return studentSelectEnrollment_(sessionToken,data);
-  if(action==="student.package.balance") return studentPackageBalance_(sessionToken,data);
-  if(action==="student.skills") return studentSkills_(sessionToken,data);
-  if(action==="student.assessments") return studentAssessments_(sessionToken,data);
-  if(action==="student.assessment.start") return studentAssessmentStart_(sessionToken,data);
-  if(action==="student.assessment.answer") return studentAssessmentSaveAnswer_(sessionToken,data);
-  if(action==="student.assessment.submit") return studentAssessmentSubmit_(sessionToken,data);
-  if(action==="student.assessment.result") return studentAssessmentResult_(sessionToken,data);
-
-  // COGNIORA V2 — Owner/Tutor workspace.
-  if(action==="tutor.dashboard") return tutorDashboard_(sessionToken);
-  if(action==="tutor.materials") return tutorMaterials_(sessionToken,data);
-  if(action==="tutor.material.save") return tutorSaveMaterial_(sessionToken,data);
-  if(action==="tutor.material.assign") return tutorAssignMaterial_(sessionToken,data);
-  if(action==="tutor.assignments") return tutorAssignments_(sessionToken,data);
-  if(action==="tutor.assignment.save") return tutorSaveAssignment_(sessionToken,data);
-  if(action==="tutor.assignment.assign") return tutorAssignAssignment_(sessionToken,data);
-  if(action==="tutor.sessions") return tutorSessions_(sessionToken,data);
-  if(action==="tutor.students") return tutorStudents_(sessionToken,data);
-  if(action==="tutor.batches") return tutorBatches_(sessionToken);
-  if(action==="tutor.attendance.save") return tutorSaveAttendance_(sessionToken,data);
-  if(action==="tutor.lessonReports") return tutorLessonReports_(sessionToken,data);
-  if(action==="tutor.lessonReport.save") return tutorSaveLessonReport_(sessionToken,data);
-  if(action==="tutor.skill.save") return tutorSaveSkillAssessment_(sessionToken,data);
-  if(action==="tutor.skills") return tutorSkillAssessments_(sessionToken,data);
-  if(action==="tutor.assignment.submissions") return tutorAssignmentSubmissions_(sessionToken,data);
-  if(action==="tutor.assignment.review") return tutorReviewSubmission_(sessionToken,data);
-  if(action==="tutor.assessments") return tutorAssessments_(sessionToken,data);
-  if(action==="tutor.assessment.save") return tutorSaveAssessment_(sessionToken,data);
-  if(action==="tutor.assessment.assign") return tutorAssignAssessment_(sessionToken,data);
-  if(action==="tutor.assessment.question.save") return tutorSaveAssessmentQuestion_(sessionToken,data);
-  if(action==="tutor.assessment.questions") return tutorAssessmentQuestions_(sessionToken,data);
-  if(action==="tutor.assessment.attempt.detail") return tutorAssessmentAttemptDetail_(sessionToken,data);
-  if(action==="tutor.assessment.results") return tutorAssessmentResults_(sessionToken,data);
-  if(action==="tutor.assessment.gradeEssay") return tutorAssessmentGradeEssay_(sessionToken,data);
-
-  // COGNIORA V2 — tutor accounts and assignments (Owner-only through guard above).
-  if(action==="admin.tutors") return adminTutors_(sessionToken);
-  if(action==="admin.tutor.create") return adminCreateTutor_(sessionToken,data);
-  if(action==="admin.tutor.status") return adminSetTutorStatus_(sessionToken,data);
-  if(action==="admin.tutor.assign") return adminAssignTutorBatch_(sessionToken,data);
-  if(action==="admin.tutor.assignment.remove") return adminRemoveTutorAssignment_(sessionToken,data);
-  if(action==="admin.levels") return adminLevels_(sessionToken);
-  if(action==="admin.level.save") return adminSaveLevel_(sessionToken,data);
-  if(action==="admin.package.rules") return adminPackageRules_(sessionToken);
-  if(action==="admin.package.rule.save") return adminSavePackageRule_(sessionToken,data);
-  if(action==="admin.package.ledger") return adminPackageLedger_(sessionToken,data);
-  if(action==="admin.package.credit.adjust") return adminAdjustPackageCredits_(sessionToken,data);
-  if(action==="admin.expenses") return adminExpenses_(sessionToken,data);
-  if(action==="admin.expense.save") return adminSaveExpense_(sessionToken,data);
-  if(action==="admin.skill.save") return adminSaveSkillAssessment_(sessionToken,data);
-  if(action==="admin.skills") return adminSkillAssessments_(sessionToken,data);
-
-  // COGNIORA V2 — Assessment Management.
-  if(action==="admin.assessments") return adminAssessments_(sessionToken,data);
-  if(action==="admin.assessment.save") return adminSaveAssessment_(sessionToken,data);
-  if(action==="admin.assessment.assign") return adminAssignAssessment_(sessionToken,data);
-  if(action==="admin.assessment.question.save") return adminSaveAssessmentQuestion_(sessionToken,data);
-  if(action==="admin.assessment.questions") return adminAssessmentQuestions_(sessionToken,data);
-  if(action==="admin.assessment.question.remove") return adminRemoveAssessmentQuestion_(sessionToken,data);
-  if(action==="admin.assessment.results") return adminAssessmentResults_(sessionToken,data);
-  if(action==="admin.assessment.attempt.detail") return adminAssessmentAttemptDetail_(sessionToken,data);
-  if(action==="admin.assessment.gradeEssay") return adminAssessmentGradeEssay_(sessionToken,data);
-
-  // COGNIORA V2 — Report Center.
-  if(action==="report.export.generate") return adminGenerateReport_(sessionToken,data);
-  if(action==="report.export.history") return adminExportHistory_(sessionToken);
 
   throw apiError_("NOT_FOUND","Unknown API action: "+action);
 }

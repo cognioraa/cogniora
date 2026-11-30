@@ -3,7 +3,7 @@ var COGNIORA_SCHEMA = {
   Data_Admin: ["ID_Admin","Nama","Email","Password_Hash","Password_Salt","Role","Status","Foto_File_ID","Last_Login","Created_At","Updated_At"],
   Data_Program: ["ID_Program","Nama_Program","Level","Deskripsi","Durasi_Default_Bulan","Status","Created_At","Updated_At"],
   Data_Package: ["ID_Package","ID_Program","Nama_Paket","Tipe_Kelas","Harga_Per_Bulan","Deskripsi","Recommended","Payment_Frequency","Status","Created_At","Updated_At"],
-  Data_Batch: ["ID_Batch","Nama_Batch","ID_Program","Level","Tipe_Kelas","Max_Students","Tanggal_Mulai","Tanggal_Selesai","Durasi_Bulan","Minimum_Attendance","Minimum_Assignment","Minimum_Score","Status","Syllabus_Mode","Created_At","Updated_At","Pertemuan_Per_Bulan","Level_ID"],
+  Data_Batch: ["ID_Batch","Nama_Batch","ID_Program","Level","Tipe_Kelas","Max_Students","Tanggal_Mulai","Tanggal_Selesai","Durasi_Bulan","Minimum_Attendance","Minimum_Assignment","Minimum_Score","Status","Syllabus_Mode","Created_At","Updated_At","Pertemuan_Per_Bulan"],
   Data_Leads: ["ID_Lead","Timestamp","Nama_Lengkap","Email","Nomor_WA","ID_Package","Kode_Referral","Pesan","Status","ID_Siswa","Converted_At","Converted_By","Source"],
   Data_Siswa: ["ID_Siswa","Nama_Lengkap","Email","Nomor_WA","Password_Hash","Password_Salt","Must_Change_Password","Foto_File_ID","Student_Folder_ID","Status_Akun","Welcome_Email_Status","Welcome_Email_Sent_At","Last_Login","Created_At","Updated_At"],
   Data_Enrollment: ["ID_Enrollment","ID_Siswa","ID_Batch","ID_Package","Tanggal_Mulai","Tanggal_Selesai","Harga_Disepakati_Per_Bulan","Status","Current_Month","Current_Meeting","Completion_Status","Created_At","Updated_At"],
@@ -11,7 +11,7 @@ var COGNIORA_SCHEMA = {
   Monthly_Topic: ["ID_Topic","ID_Package","Learning_Package","Month_No","Urutan","Topic","Status"],
   Data_Syllabus: ["ID_Syllabus","ID_Program","Month_No","Urutan","Topik","Learning_Objective","Description","Status"],
   Batch_Syllabus: ["ID_Batch_Syllabus","ID_Batch","ID_Syllabus","Month_No","Urutan","Topik","Learning_Objective","Description","Is_Customized","Status"],
-  Data_Material: ["ID_Material","Judul","Tipe","Deskripsi","ID_Syllabus","YouTube_Video_ID","Drive_File_ID","External_URL","Status","Created_At","Updated_At","Created_By"],
+  Data_Material: ["ID_Material","Judul","Tipe","Deskripsi","ID_Syllabus","YouTube_Video_ID","Drive_File_ID","External_URL","Status","Created_At","Updated_At","Created_By","Access_Month"],
   Batch_Materials: ["ID_Batch_Material","ID_Batch","ID_Material","Month_No","Required","Unlock_After_Meeting_No","Unlock_Date","Status","Created_At","Updated_At"],
   Student_Material_Progress: ["ID_Student_Material","ID_Enrollment","ID_Batch_Material","Status","Started_At","Completed_At","Last_Accessed_At"],
   Data_Assignment: ["ID_Assignment","Judul","Deskripsi","Month_No","ID_Syllabus","Due_Date","Required","Status","Created_At","Updated_At","Created_By"],
@@ -32,26 +32,7 @@ var COGNIORA_SCHEMA = {
   Terms_Acceptance: ["ID_Acceptance","ID_Siswa","Terms_ID","Accepted_At"],
   Password_Reset_Tokens: ["ID_Reset","ID_Siswa","Token_Hash","Created_At","Expires_At","Used_At","Status"],
   Data_Testimonial: ["ID_Testimonial","Nama","Role","Testimonial","Foto_File_ID","Rating","Urutan","Status","Created_At","Updated_At"],
-  Audit_Log: ["ID_Log","Timestamp","Actor_ID","Actor_Role","Action","Entity","Entity_ID","Description","Result"],
-
-  // COGNIORA V2 — tabel tambahan. Tabel lama sengaja tidak diubah.
-  Data_Tutor_Profile: ["ID_Tutor_Profile","ID_Admin","Spesialisasi","Bio","Nomor_WA","Status","Created_At","Updated_At"],
-  Batch_Tutor_Assignment: ["ID_Assignment","ID_Batch","ID_Admin","Start_Date","End_Date","Status","Assigned_By","Assigned_At","Notes"],
-  Data_Level: ["ID_Level","Level_Code","Level_Name","Order_No","Description","Entry_Criteria","Completion_Criteria","Status","Created_At","Updated_At"],
-  Data_Package_Rules: ["ID_Rule","ID_Package","Credit_Amount","Validity_Days","Deduct_On_Present","Deduct_On_Late","Deduct_On_Absent","Deduct_On_Excused","Credit_Cost_Per_Session","Status","Created_At","Updated_At"],
-  Package_Credit_Ledger: ["ID_Ledger","ID_Enrollment","ID_Package","ID_Schedule","Source_Key","Transaction_Type","Credit_Change","Balance_After","Note","Created_By","Created_At"],
-  Data_Schedule_History: ["ID_History","ID_Schedule","Old_Date","Old_Start","Old_End","New_Date","New_Start","New_End","Reason","Changed_By","Changed_At"],
-  Data_Lesson_Report: ["ID_Lesson_Report","ID_Schedule","ID_Batch","ID_Enrollment","Tutor_ID","Topic","Learning_Objective","Activities","Vocabulary","Competency","Student_Performance","Challenges","Follow_Up","Created_At","Updated_At"],
-  Data_Assessment: ["ID_Assessment","Title","Description","Assessment_Type","Batch_ID","Program_ID","Level_ID","Start_At","End_At","Duration_Minutes","Max_Attempts","Randomize_Questions","Randomize_Options","Show_Score","Status","Created_By","Created_At","Updated_At"],
-  Data_Question_Bank: ["ID_Question","Question_Type","Prompt","Media_Type","Media_URL","Options_JSON","Correct_Answer_JSON","Points","Explanation","Program_ID","Level_ID","Status","Created_By","Created_At","Updated_At"],
-  Assessment_Question_Map: ["ID_Map","ID_Assessment","ID_Question","Order_No","Points_Override"],
-  Assessment_Attempts: ["ID_Attempt","ID_Assessment","ID_Enrollment","ID_Siswa","Attempt_No","Started_At","Deadline_At","Submitted_At","Status","Score","Max_Score","Question_Order_JSON","Graded_At","Graded_By"],
-  Assessment_Answers: ["ID_Answer","ID_Attempt","ID_Question","Answer_JSON","Is_Correct","Score_Awarded","Feedback","Saved_At"],
-  Student_Skill_Assessments: ["ID_Skill_Assessment","ID_Enrollment","Skill","Score","Max_Score","Rubric_JSON","Feedback","Evidence_File_ID","Assessment_Date","Assessed_By","Created_At"],
-  Data_Expenses: ["ID_Expense","Expense_Date","Category","Description","Amount","Payment_Method","Receipt_File_ID","Created_By","Created_At","Updated_At"],
-  Data_Notifications: ["ID_Notification","Recipient_ID","Recipient_Role","Title","Message","Link_Route","Is_Read","Created_At","Read_At"],
-  Data_Export_Log: ["ID_Export","Report_Type","Filters_JSON","File_ID","File_Name","Format","Generated_By","Generated_At","Status"],
-  Data_Export_Queue: ["ID_Queue","Report_Type","Filters_JSON","Format","Requested_By","Status","Result_File_ID","Error_Message","Created_At","Updated_At"]
+  Audit_Log: ["ID_Log","Timestamp","Actor_ID","Actor_Role","Action","Entity","Entity_ID","Description","Result"]
 };
 
 var COGNIORA_ENUMS = {
@@ -82,11 +63,14 @@ var COGNIORA_ALLOWED_ACTIONS = {
   ]
 };
 
-// ===================== PAYMENT CONFIGURATION (SECURE) =====================
-// Nomor rekening tidak disimpan di source code/GitHub.
-// Atur Script Property COGNIORA_PAYMENT_ACCOUNTS_JSON berisi array JSON:
-// [{"bank":"Bank","number":"nomor","holder":"nama pemilik"}]
-var COGNIORA_PAYMENT_ACCOUNTS = [];
+// ===================== V35: NOMOR REKENING PEMBAYARAN =====================
+// Ditampilkan di halaman Payment student pada setiap invoice.
+// Ubah nilai di bawah ini sesuai rekening Anda.
+var COGNIORA_PAYMENT_ACCOUNTS = [
+  { bank: "Bank BRI", number: "7338 0102 7909 536", holder: "Muhammad Ahsani Taqwiem" }, //masukkan nomor rekening anda
+  { bank: "Bank BNI", number: "2029523220",          holder: "Muhammad Ahsani Taqwiem" }, //masukkan nomor rekening anda
+  { bank: "Dana",     number: "083172679703",        holder: "Muhammad Ahsani Taqwiem" }      //masukkan nomor rekening anda
+];
 
 // Kolom yang HARUS disimpan sebagai teks (agar "2026-10" tidak berubah menjadi tanggal oleh Google Sheets).
 var COGNIORA_TEXT_COLUMNS = {
@@ -105,21 +89,12 @@ var COGNIORA_NORMALIZE_COLUMNS = {
   Batch_Materials:  { Unlock_Date: "date" },
   Batch_Assignment: { Unlock_Date: "date" },
   Data_Assignment:  { Due_Date: "date" },
-  Data_Invoice:     { Billing_Month: "month", Due_Date: "date", Created_At: "datetime" },
+  Data_Invoice:     { Billing_Month: "month", Due_Date: "date" },
   Data_Batch:       { Tanggal_Mulai: "date", Tanggal_Selesai: "date" },
-  Data_Enrollment:  { Tanggal_Mulai: "date", Tanggal_Selesai: "date", Updated_At: "datetime", Created_At: "datetime" },
-  // V2.1: kolom V2 yang dibandingkan/diurutkan sebagai teks harus dinormalisasi (Sheets mengubahnya menjadi Date).
-  Data_Expenses:             { Expense_Date: "date", Created_At: "datetime", Updated_At: "datetime" },
-  Data_Payment:              { Submitted_At: "datetime", Approved_At: "datetime" },
-  Package_Credit_Ledger:     { Created_At: "datetime" },
-  Student_Skill_Assessments: { Assessment_Date: "date", Created_At: "datetime" },
-  Batch_Tutor_Assignment:    { Start_Date: "date", End_Date: "date", Assigned_At: "datetime" },
-  Data_Lesson_Report:        { Created_At: "datetime", Updated_At: "datetime" },
-  Data_Assessment:           { Created_At: "datetime", Updated_At: "datetime" },
-  Data_Export_Log:           { Generated_At: "datetime" }
+  Data_Enrollment:  { Tanggal_Mulai: "date", Tanggal_Selesai: "date" }
 };
 
 
 // ===================== V41: URL LOGIN UNTUK EMAIL =====================
 // Dipakai pada email welcome, reset password, password sementara, dan invoice.
-var COGNIORA_LOGIN_URL = ""; // URL login dibaca dari Script Property COGNIORA_LOGIN_URL atau Data_Settings.LOGIN_URL
+var COGNIORA_LOGIN_URL = "https://cogniora.my.id"; //masukkan url login

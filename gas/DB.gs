@@ -25,6 +25,7 @@ function ensureSheet_(name, headers) {
     for (var i=0;i<existing.length;i++) { if(existing[i] !== headers[i]) { prefixOk=false; break; } }
     if (prefixOk && existing.length < headers.length) {
       var missing = headers.slice(existing.length);
+      if (typeof sh.getMaxColumns === "function" && sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
       sh.getRange(1,existing.length+1,1,missing.length).setValues([missing]);
     } else if (!prefixOk || existing.length > headers.length) {
       throw apiError_("DATABASE_SCHEMA_MISMATCH",
@@ -92,7 +93,6 @@ function normalizeCellByKind_(v, kind) {
   if (kind === "date") return Utilities.formatDate(v, spreadsheetTz_(), "yyyy-MM-dd");
   if (kind === "time") return Utilities.formatDate(v, spreadsheetTz_(), "HH:mm");
   if (kind === "month") return Utilities.formatDate(v, spreadsheetTz_(), "yyyy-MM");
-  if (kind === "datetime") return Utilities.formatDate(v, spreadsheetTz_(), "yyyy-MM-dd HH:mm:ss");
   return v;
 }
 

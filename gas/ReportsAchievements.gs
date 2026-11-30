@@ -1,5 +1,5 @@
 function studentReports_(token,month) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   var m=Math.max(1,Number(month||1)), rep=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment).filter(function(x){return Number(x.Month_No)===m;})[0];
   if(!rep) return {month:m,month_label:monthLabel_(m),scores:null};
@@ -8,7 +8,7 @@ function studentReports_(token,month) {
 }
 
 function studentReportMonths_(token) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId), rows=e?findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment):[];
+  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId), rows=e?findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment):[];
   var batch=e&&findOne_("Data_Batch","ID_Batch",e.ID_Batch), max=batch?Number(batch.Durasi_Bulan||1):1, out=[];
   for(var m=1;m<=max;m++){
     var r=rows.filter(function(x){return Number(x.Month_No)===m;})[0];
@@ -86,7 +86,7 @@ function achievementMonth_(sa,a,schedules) {
 
 // Rekap Progress student: nilai per bulan + achievement per bulan + progres pertemuan.
 function studentProgressOverview_(token) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   var batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch), max=batch?Math.max(1,Number(batch.Durasi_Bulan||1)):1, per=batch?Number(batch.Pertemuan_Per_Bulan||0):0;
   var active=(e.Status==="ACTIVE"||e.Status==="COMPLETED");
@@ -189,33 +189,9 @@ function monthIsComplete_(e,m) {
 function adminOverview_(token) {
   var ctx=getAuthContext_(token,"ADMIN");
   var leads=sheetToObjects_("Data_Leads"), students=sheetToObjects_("Data_Siswa"), batches=sheetToObjects_("Data_Batch");
-  var payments=sheetToObjects_("Data_Payment"), invoices=sheetToObjects_("Data_Invoice"), enrollments=sheetToObjects_("Data_Enrollment");
-  var pendingPayments=payments.filter(function(x){return x.Status==="PENDING";});
+  var pendingPayments=sheetToObjects_("Data_Payment").filter(function(x){return x.Status==="PENDING";});
   var pendingAssignments=sheetToObjects_("Student_Assignment").filter(function(x){return x.Status==="SUBMITTED"||x.Status==="NEED_REVISION";});
-  var thisMonth=today_().substring(0,7), today=today_();
-  // Blueprint 11.10: kas masuk = pembayaran APPROVED; piutang = invoice belum lunas.
-  var revenueThisMonth=payments.filter(function(x){return x.Status==="APPROVED"&&String(x.Approved_At||x.Submitted_At||"").substring(0,7)===thisMonth;}).reduce(function(n,x){return n+Number(x.Nominal||0);},0);
-  var outstanding=invoices.filter(function(x){return ["UNPAID","PENDING","OVERDUE"].indexOf(String(x.Status))>=0;}).reduce(function(n,x){return n+Number(x.Nominal||0);},0);
-  var batchMap={};batches.forEach(function(b){batchMap[b.ID_Batch]=b;});
-  var upcoming=sheetToObjects_("Data_Schedule").filter(function(x){return x.Status!=="CANCELLED"&&String(x.Tanggal)>=today;}).sort(function(a,b){return String(a.Tanggal+" "+a.Jam_Mulai).localeCompare(String(b.Tanggal+" "+b.Jam_Mulai));}).slice(0,10).map(function(x){return {id:x.ID_Schedule,title:x.Judul,batch_id:batchMap[x.ID_Batch]?batchMap[x.ID_Batch].Nama_Batch:x.ID_Batch,date:x.Tanggal,start:x.Jam_Mulai,type:x.Tipe,status:x.Status};});
-  var lowCredit=0;
-  try{
-    var ruleByPkg={};sheetToObjects_("Data_Package_Rules").forEach(function(r){if(r.Status==="ACTIVE")ruleByPkg[r.ID_Package]=r;});
-    var bal={};sheetToObjects_("Package_Credit_Ledger").forEach(function(l){bal[l.ID_Enrollment]=(bal[l.ID_Enrollment]||0)+Number(l.Credit_Change||0);});
-    enrollments.forEach(function(e){if(e.Status==="ACTIVE"&&ruleByPkg[e.ID_Package]&&(bal[e.ID_Enrollment]||0)<=1)lowCredit++;});
-  }catch(creditErr){}
-  var pendingAssessments=sheetToObjects_("Assessment_Attempts").filter(function(x){return x.Status==="PENDING_REVIEW";}).length;
-  return {
-    leads_total:leads.length,leads_new:leads.filter(function(x){return x.Status==="NEW";}).length,
-    students_total:students.filter(function(x){return x.Status_Akun==="ACTIVE";}).length,
-    active_enrollments:enrollments.filter(function(x){return x.Status==="ACTIVE";}).length,
-    active_batches:batches.filter(function(x){return x.Status==="ACTIVE"||x.Status==="PLANNED";}).length,
-    revenue_this_month:revenueThisMonth,outstanding_payments:outstanding,
-    pending_payments:pendingPayments.length,pending_assignments:pendingAssignments.length,pending_assessments:pendingAssessments,low_credit_enrollments:lowCredit,
-    sessions_today:upcoming.filter(function(x){return String(x.date)===today;}).length,
-    upcoming_sessions:upcoming,
-    upcoming_batches:batches.filter(function(x){return ["PLANNED","ACTIVE"].indexOf(x.Status)>=0;}).slice(0,10).map(function(b){return {id:b.ID_Batch,name:b.Nama_Batch,start_date:toClientDate_(b.Tanggal_Mulai),end_date:toClientDate_(b.Tanggal_Selesai),status:b.Status};})
-  };
+  return {leads_total:leads.length,leads_new:leads.filter(function(x){return x.Status==="NEW";}).length,students_total:students.filter(function(x){return x.Status_Akun==="ACTIVE";}).length,active_batches:batches.filter(function(x){return x.Status==="ACTIVE"||x.Status==="PLANNED";}).length,pending_payments:pendingPayments.length,pending_assignments:pendingAssignments.length,upcoming_batches:batches.filter(function(x){return ["PLANNED","ACTIVE"].indexOf(x.Status)>=0;}).slice(0,10).map(function(b){return {id:b.ID_Batch,name:b.Nama_Batch,start_date:toClientDate_(b.Tanggal_Mulai),end_date:toClientDate_(b.Tanggal_Selesai),status:b.Status};})};
 }
 
 function studentReportMonthsFromBatch_(e) { return studentReportMonthsByEnrollment_(e); }

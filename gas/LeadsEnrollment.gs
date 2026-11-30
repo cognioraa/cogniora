@@ -87,8 +87,7 @@ function adminGetLeads_(token,filters) {
 function adminListBatches_(token) {
   assertAdmin_(getAuthContext_(token,"ADMIN"));
   return sheetToObjects_("Data_Batch").map(function(b){
-    var level=findOne_("Data_Level","ID_Level",String(b.Level_ID||""));
-    return {id:b.ID_Batch,name:b.Nama_Batch,program_id:b.ID_Program,level:b.Level,level_id:b.Level_ID||"",level_name:level&&level.Level_Name||b.Level,class_type:b.Tipe_Kelas,max_students:Number(b.Max_Students||0),start_date:toClientDate_(b.Tanggal_Mulai),end_date:toClientDate_(b.Tanggal_Selesai),duration_months:Number(b.Durasi_Bulan||0),meetings_per_month:Number(b.Pertemuan_Per_Bulan||0),meetings_total:Number(b.Pertemuan_Per_Bulan||0)*Number(b.Durasi_Bulan||0),meetings_done:completedMeetingCount_(b.ID_Batch),min_attendance:Number(b.Minimum_Attendance||0),min_assignment:Number(b.Minimum_Assignment||0),min_score:Number(b.Minimum_Score||0),status:b.Status,syllabus_mode:b.Syllabus_Mode};
+    return {id:b.ID_Batch,name:b.Nama_Batch,program_id:b.ID_Program,level:b.Level,class_type:b.Tipe_Kelas,max_students:Number(b.Max_Students||0),start_date:toClientDate_(b.Tanggal_Mulai),end_date:toClientDate_(b.Tanggal_Selesai),duration_months:Number(b.Durasi_Bulan||0),meetings_per_month:Number(b.Pertemuan_Per_Bulan||0),meetings_total:Number(b.Pertemuan_Per_Bulan||0)*Number(b.Durasi_Bulan||0),meetings_done:completedMeetingCount_(b.ID_Batch),min_attendance:Number(b.Minimum_Attendance||0),min_assignment:Number(b.Minimum_Assignment||0),min_score:Number(b.Minimum_Score||0),status:b.Status,syllabus_mode:b.Syllabus_Mode};
   });
 }
 
@@ -104,12 +103,9 @@ function adminSaveBatch_(token,data) {
   if(type==="PRIVATE") require_(Number(data.max_students||1)===1 || !data.max_students,"VALIDATION_ERROR","Private batch must have one student.");
   var start=String(data.start_date||today_()), end=String(data.end_date||"");
   if(!end){var d=parseDateValue_(start); d.setMonth(d.getMonth()+dur); d.setDate(d.getDate()-1); end=toClientDate_(d);}
-  var levelText=String(data.level||"").trim(), levelId=String(data.level_id||"").trim();
-  if(!levelId && levelText){var levelMatch=sheetToObjects_("Data_Level").filter(function(x){return String(x.Status||"ACTIVE")==="ACTIVE" && (String(x.Level_Name||"").toLowerCase()===levelText.toLowerCase() || String(x.Level_Code||"").toLowerCase()===levelText.toLowerCase());})[0];if(levelMatch)levelId=levelMatch.ID_Level;}
-  if(!levelText && levelId){var chosenLevel=findOne_("Data_Level","ID_Level",levelId);if(chosenLevel)levelText=chosenLevel.Level_Name;}
   var obj={
     ID_Batch:id||makeId_("BAT"),Nama_Batch:String(data.name||"").trim(),ID_Program:String(data.program_id||""),
-    Level:levelText,Level_ID:levelId,Tipe_Kelas:type,Max_Students:type==="PRIVATE"?1:Math.max(1,toNumber_(data.max_students,3)),
+    Level:String(data.level||""),Tipe_Kelas:type,Max_Students:type==="PRIVATE"?1:Math.max(1,toNumber_(data.max_students,3)),
     Tanggal_Mulai:start,Tanggal_Selesai:end,Durasi_Bulan:dur,Pertemuan_Per_Bulan:perMonth,
     Minimum_Attendance:clamp_(toNumber_(data.minimum_attendance,getSetting_("MIN_ATTENDANCE_DEFAULT","80")),0,100),
     Minimum_Assignment:clamp_(toNumber_(data.minimum_assignment,getSetting_("MIN_ASSIGNMENT_DEFAULT","80")),0,100),
