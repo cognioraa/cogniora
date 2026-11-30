@@ -1,8 +1,8 @@
 function studentDashboard_(token) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   // Short server-side cache reduces repeated Google Sheets reads when the dashboard is revisited.
-  var cache=CacheService.getUserCache(), cacheKey="COGNIORA_DASHBOARD_"+ctx.userId;
+  var cache=CacheService.getUserCache(), cacheKey="COGNIORA_DASHBOARD_"+ctx.userId+"_"+e.ID_Enrollment;
   try{var cached=cache.get(cacheKey);if(cached)return JSON.parse(cached);}catch(cacheReadErr){}
 
   var s=findOne_("Data_Siswa","ID_Siswa",ctx.userId), batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch), program=batch?findOne_("Data_Program","ID_Program",batch.ID_Program):null;
@@ -33,11 +33,16 @@ function studentDashboard_(token) {
 
 
 function invalidateStudentDashboardCache_(studentId) {
-  try{if(studentId)CacheService.getUserCache().remove("COGNIORA_DASHBOARD_"+String(studentId));}catch(e){}
+  try{
+    if(!studentId)return;
+    var cache=CacheService.getUserCache();
+    cache.remove("COGNIORA_DASHBOARD_"+String(studentId));
+    findMany_("Data_Enrollment","ID_Siswa",String(studentId)).forEach(function(e){cache.remove("COGNIORA_DASHBOARD_"+String(studentId)+"_"+String(e.ID_Enrollment));});
+  }catch(e){}
 }
 
 function studentProfile_(token) {
-  var ctx=getAuthContext_(token,"STUDENT"), s=findOne_("Data_Siswa","ID_Siswa",ctx.userId), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), s=findOne_("Data_Siswa","ID_Siswa",ctx.userId), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(s,"NOT_FOUND","Student not found.");
   var b=e&&findOne_("Data_Batch","ID_Batch",e.ID_Batch), p=b&&findOne_("Data_Program","ID_Program",b.ID_Program);
   return {id:s.ID_Siswa,name:s.Nama_Lengkap,email:s.Email,phone:s.Nomor_WA,photo_url:getDriveImageDataUrlSafe_(s.Foto_File_ID),account_status:s.Status_Akun,
@@ -57,21 +62,24 @@ function saveStudentProfilePhoto_(form) {
 }
 
 function studentMaterials_(token,filters) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   require_(e.Status==="ACTIVE"||e.Status==="COMPLETED","ACCESS_RESTRICTED","Learning Sources are unavailable while your enrollment is inactive.");
   var rows=findMany_("Batch_Materials","ID_Batch",e.ID_Batch).filter(function(x){return x.Status==="ACTIVE" && (!filters || !filters.month || Number(x.Month_No)===Number(filters.month));});
-  var highestCompletedMeeting=highestCompletedMeeting_(e.ID_Batch), currentMonth=Number(liveEnrollmentProgress_(e).month||e.Current_Month||1);
+  var highestCompletedMeeting=highestCompletedMeeting_(e.ID_Batch);
   var allProgress=findMany_("Student_Material_Progress","ID_Enrollment",e.ID_Enrollment), out=[];
+  // Bulan berjalan siswa dihitung lazy (hanya bila ada materi yang dibatasi per bulan) agar tidak menambah beban baca sheet.
+  var liveMonth=null, getLiveMonth=function(){ if(liveMonth===null) liveMonth=Number(liveEnrollmentProgress_(e).month)||1; return liveMonth; };
   rows.forEach(function(bm){
     var m=findOne_("Data_Material","ID_Material",bm.ID_Material); if(!m||m.Status!=="ACTIVE") return;
-    var locked=false, reason="";
+    var locked=false, reason="", unlockMonth=Math.max(0,Math.round(Number(m.Unlock_Month_No||0))||0);
     if(e.Status==="ACTIVE"){
-      var req=Number(bm.Unlock_After_Meeting_No||0), bmMonth=Math.max(1,Number(bm.Month_No||1));
-      if(bmMonth>currentMonth){locked=true;reason="Available from Month "+bmMonth+". Your current learning month is "+currentMonth+".";}
+      var req=Number(bm.Unlock_After_Meeting_No||0);
       var unlockDate=parseDateValue_(bm.Unlock_Date);
-      if(!locked && req>0 && highestCompletedMeeting<req){locked=true;reason="Available after Meeting "+req+" is completed.";}
+      if(req>0 && highestCompletedMeeting<req){locked=true;reason="Available after Meeting "+req+" is completed.";}
       if(!locked && unlockDate && new Date().getTime()<unlockDate.getTime()){locked=true;reason="Available from "+toClientDate_(unlockDate)+".";}
+      // Ketentuan "bisa diakses pada bulan ke-N": materi terbuka setelah siswa mencapai bulan N (0/1 = langsung).
+      if(!locked && unlockMonth>1 && getLiveMonth()<unlockMonth){locked=true;reason="Available in Month "+unlockMonth+" (after Month "+(unlockMonth-1)+" is completed).";}
     }
     var p=allProgress.filter(function(x){return x.ID_Batch_Material===bm.ID_Batch_Material;})[0];
     out.push({
@@ -79,14 +87,14 @@ function studentMaterials_(token,filters) {
       youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||"",
       thumbnail_url:m.YouTube_Video_ID?("https://i.ytimg.com/vi/"+encodeURIComponent(m.YouTube_Video_ID)+"/hqdefault.jpg"):getDriveThumbnailDataUrlSafe_(m.Drive_File_ID),
       month:Number(bm.Month_No||1),required:bool_(bm.Required),locked:locked,lock_reason:reason,
-      progress_status:p&&p.Status||"NOT_STARTED",unlock_after_meeting:Number(bm.Unlock_After_Meeting_No||0)
+      progress_status:p&&p.Status||"NOT_STARTED",unlock_after_meeting:Number(bm.Unlock_After_Meeting_No||0),unlock_month:unlockMonth
     });
   });
   return out;
 }
 
 function completeMaterial_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e && e.Status==="ACTIVE","ACCESS_RESTRICTED","Only active enrollments can update learning progress.");
   var bm=findOne_("Batch_Materials","ID_Batch_Material",String(data.batch_material_id||""));
   require_(bm && bm.ID_Batch===e.ID_Batch,"NOT_FOUND","Material not found.");
@@ -145,7 +153,7 @@ function ensureStudentAssignmentsForEnrollment_(e) {
 }
 
 function submitAssignmentForm_(form) {
-  var token=String(form.token||""), ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var token=String(form.token||""), ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e && e.Status==="ACTIVE","ACCESS_RESTRICTED","Only active students can submit assignments.");
   ensureStudentAssignmentsForEnrollment_(e);
   var sa=findOne_("Student_Assignment","ID_Student_Assignment",String(form.student_assignment_id||""));
@@ -249,7 +257,7 @@ function updateEnrollmentCache_(e) {
 
 
 function studentProtectedFile_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e && (e.Status==="ACTIVE"||e.Status==="COMPLETED"),"ACCESS_RESTRICTED","This file is unavailable while your enrollment is inactive.");
   var fileId=String(data.file_id||"").trim();
   require_(fileId,"FILE_INVALID","File ID is required.");
@@ -266,7 +274,7 @@ function studentProtectedFile_(token,data) {
 }
 
 function studentCertificateFile_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   var cert=findMany_("Data_Certificate","ID_Enrollment",e.ID_Enrollment)[0];
   require_(cert,"NOT_FOUND","Certificate not found.");
@@ -279,7 +287,7 @@ function studentCertificateFile_(token,data) {
 // V40: link Google Drive untuk materi (modul). Akses tetap dicek (enrollment aktif, materi ter-assign & tidak terkunci);
 // file dibagikan sebagai Viewer ke email siswa jika belum dapat dibuka lewat link.
 function studentMaterialDriveLink_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e && (e.Status==="ACTIVE"||e.Status==="COMPLETED"),"ACCESS_RESTRICTED","This file is unavailable while your enrollment is inactive.");
   var fileId=String(data.file_id||"").trim();
   require_(fileId,"FILE_INVALID","File ID is required.");
@@ -332,7 +340,7 @@ function driveViewLinkForStudent_(fileId,studentId) {
 
 // V42: View submission assignment -> Drive.
 function studentAssignmentDriveLink_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e && (e.Status==="ACTIVE"||e.Status==="COMPLETED"),"ACCESS_RESTRICTED","Assignments are unavailable while your enrollment is inactive.");
   var sa=findOne_("Student_Assignment","ID_Student_Assignment",String(data.id||""));
   require_(sa && sa.ID_Enrollment===e.ID_Enrollment,"AUTH_FORBIDDEN","Assignment not found.");

@@ -6,6 +6,17 @@ function getAuthContext_(token,expectedType) {
   require_(json,"AUTH_EXPIRED","Session expired. Please log in again.");
   var s=JSON.parse(json);
   require_(s.type===expectedType,"AUTH_FORBIDDEN","You are not authorized to perform this action.");
+  // V2: re-check account status and role on every protected request so a disabled
+  // tutor cannot keep using an old six-hour session.
+  if(expectedType==="ADMIN") {
+    var admin=findOne_("Data_Admin","ID_Admin",String(s.userId||""));
+    require_(admin && admin.Status==="ACTIVE","AUTH_LOCKED","Akun admin/tutor tidak aktif.");
+    require_(String(admin.Role||"")===String(s.role||""),"AUTH_FORBIDDEN","Role akun telah berubah. Silakan login kembali.");
+  }
+  if(expectedType==="STUDENT") {
+    var student=findOne_("Data_Siswa","ID_Siswa",String(s.userId||""));
+    require_(student && ["ACTIVE","INACTIVE"].indexOf(String(student.Status_Akun))>=0,"AUTH_LOCKED","Akun siswa tidak aktif.");
+  }
   return s;
 }
 

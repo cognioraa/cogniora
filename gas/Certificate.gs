@@ -19,7 +19,7 @@ function certificateEligibility_(e) {
 }
 
 function studentCertificate_(token) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId), existing=findMany_("Data_Certificate","ID_Enrollment",e.ID_Enrollment)[0]||null, elig=certificateEligibility_(e);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId), existing=findMany_("Data_Certificate","ID_Enrollment",e.ID_Enrollment)[0]||null, elig=certificateEligibility_(e);
   if(existing) return {status:existing.Status,eligible:elig.eligible,requirements:elig,certificate:{id:existing.ID_Certificate,no:existing.No_Sertifikat,verification_code:existing.Verification_Code,issue_date:formatIndonesianLongDate_(existing.Issue_Date),file_url:existing.File_URL||"",version:Number(existing.Version||1)}};
   return {status:elig.eligible?"ELIGIBLE":"LOCKED",eligible:elig.eligible,requirements:elig,certificate:null};
 }
@@ -127,7 +127,7 @@ function adminRevokeCertificate_(token,data) {
 
 // V42: View certificate (student) -> Drive.
 function studentCertificateDriveLink_(token,data) {
-  var ctx=getAuthContext_(token,"STUDENT"), e=findBestEnrollment_(ctx.userId);
+  var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   var cert=findMany_("Data_Certificate","ID_Enrollment",e.ID_Enrollment)[0];
   require_(cert && cert.File_ID,"NOT_FOUND","Certificate file is not available yet.");

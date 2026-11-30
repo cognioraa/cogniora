@@ -179,6 +179,46 @@ const F = () => build(dir ? { dir } : {});
   check('T10b', 'Financial summary includes receivables (piutang) per blueprint 14.2-K', hasPiutang);
 }
 
+// ---------- T11: materi "bisa diakses pada bulan ke-N" ----------
+{
+  const f = F();
+  const mk = (title, um) => f.call('adminSaveMaterial_', f.tok.owner, Object.assign({ title, type: 'MODULE', drive_file_id: 'DRV1' }, um === undefined ? {} : { unlock_month: um }));
+  const assign = m => f.call('adminAssignMaterialToBatch_', f.tok.owner, { material_id: m.id, batch_id: 'BAT-A', month: 1, status: 'ACTIVE' });
+  const mNone = mk('Tanpa batas'), m1 = mk('Bulan 1', 1), m3 = mk('Bulan 3', 3), m4 = mk('Bulan 4', '4');
+  [mNone, m1, m3, m4].forEach(assign);
+  const list = () => f.call('studentMaterials_', f.tok.s1, {});
+  const by = (rows, t) => rows.find(x => x.title === t);
+  let rows = list();
+  check('T11a', 'Material without month rule (or month 0/1) is open for a month-1 student', !by(rows, 'Tanpa batas').locked && !by(rows, 'Bulan 1').locked);
+  check('T11b', 'Material for Month 3 is locked for a Month-1 student with a clear reason', by(rows, 'Bulan 3').locked && /Month 3/.test(by(rows, 'Bulan 3').lock_reason), by(rows, 'Bulan 3').lock_reason);
+  check('T11c', 'Student payload exposes unlock_month (string "4" is normalised to 4)', by(rows, 'Bulan 4').unlock_month === 4);
+  f.R('liveEnrollmentProgress_=function(e){return {month:3,meeting:0,meetings_total:0,months_completed:2,months_total:3,completion_status:"IN_PROGRESS"};}');
+  rows = list();
+  check('T11d', 'Once the student reaches Month 3, Month-3 material opens but Month-4 stays locked', !by(rows, 'Bulan 3').locked && by(rows, 'Bulan 4').locked);
+  const bad = f.try('adminSaveMaterial_', f.tok.owner, { title: 'X', type: 'MODULE', unlock_month: -2 });
+  const bad2 = f.try('adminSaveMaterial_', f.tok.owner, { title: 'X', type: 'MODULE', unlock_month: 2.5 });
+  check('T11e', 'Negative / fractional month values are rejected', !bad.ok && !bad2.ok && bad.code === 'VALIDATION_ERROR', bad.ok ? 'accepted' : bad.code);
+  f.call('adminSaveMaterial_', f.tok.owner, { id_material: m3.id, title: 'Bulan 3', type: 'MODULE', drive_file_id: 'DRV1' });
+  const kept = f.R('findOne_("Data_Material","ID_Material","' + m3.id + '").Unlock_Month_No');
+  check('T11f', 'Re-saving a material without the field keeps its existing month rule', Number(kept) === 3, 'kept ' + kept);
+  const tm = f.call('tutorSaveMaterial_', f.tok.t1, { title: 'Tutor mat', type: 'MODULE', drive_file_id: 'DRV2', unlock_month: 2 });
+  const tv = f.R('findOne_("Data_Material","ID_Material","' + tm.id + '").Unlock_Month_No');
+  check('T11g', 'Tutor material form persists the month rule too', Number(tv) === 2, 'stored ' + tv);
+}
+
+// ---------- T12: student change password ----------
+{
+  const f = F();
+  const wrong = f.try('changePassword_', f.tok.s1, { current_password: 'salah', new_password: 'passwordbaru1' });
+  const short = f.try('changePassword_', f.tok.s1, { current_password: 'studentpass', new_password: 'abc' });
+  check('T12a', 'Wrong current password / too-short new password are rejected', !wrong.ok && !short.ok, (wrong.code || 'accepted') + ' / ' + (short.code || 'accepted'));
+  const ok = f.try('changePassword_', f.tok.s1, { current_password: 'studentpass', new_password: 'passwordbaru1' });
+  check('T12b', 'Student can change password with correct current password', ok.ok && ok.v.changed === true);
+  const login = f.try('studentLogin_', { email: 's1@x.com', password: 'passwordbaru1' });
+  const oldLogin = f.try('studentLogin_', { email: 's1@x.com', password: 'studentpass' });
+  check('T12c', 'New password works for login and the old one no longer does', login.ok && !oldLogin.ok);
+}
+
 const failed = results.filter(r => !r.pass);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 require('fs').writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 2));

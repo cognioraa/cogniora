@@ -19,11 +19,13 @@ function ensureRootDriveStructure_() {
   var materials=getOrCreateFolder_(root.getId(),"Materials");
   var certificates=getOrCreateFolder_(root.getId(),"Certificates");
   var system=getOrCreateFolder_(root.getId(),"System");
+  var reports=getOrCreateFolder_(root.getId(),"Reports");
+  setSetting_("REPORTS_ROOT_FOLDER_ID",reports.getId(),"Cogniora report exports root","TEXT","SYSTEM");
   setSetting_("STUDENT_ROOT_FOLDER_ID",students.getId(),"Student folders root","TEXT","SYSTEM");
   setSetting_("MATERIAL_ROOT_FOLDER_ID",materials.getId(),"Materials root","TEXT","SYSTEM");
   setSetting_("CERTIFICATE_ROOT_FOLDER_ID",certificates.getId(),"Certificates root","TEXT","SYSTEM");
   setSetting_("SYSTEM_ROOT_FOLDER_ID",system.getId(),"System root","TEXT","SYSTEM");
-  return {root_id:root.getId(),students_id:students.getId(),materials_id:materials.getId(),certificates_id:certificates.getId(),system_id:system.getId()};
+  return {root_id:root.getId(),students_id:students.getId(),materials_id:materials.getId(),certificates_id:certificates.getId(),system_id:system.getId(),reports_id:reports.getId()};
 }
 
 function createStudentFolder_(studentId,name) {

@@ -133,3 +133,16 @@ function normalizeMeetUrl_(value) {
   if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(s)) return "https://meet.google.com/" + s.toLowerCase();
   return "https://" + s.replace(/^\/+/, "");
 }
+
+/**
+ * Bulan ke-N saat materi mulai bisa diakses siswa (0 atau 1 = langsung).
+ * value tidak dikirim (undefined/null) -> nilai lama (fallback) dipertahankan; string kosong -> 0.
+ */
+function normalizeUnlockMonth_(value,fallback) {
+  if(value===undefined||value===null) return Math.max(0,Math.round(Number(fallback||0))||0);
+  var raw=String(value).trim();
+  if(raw==="") return 0;
+  var n=Number(raw);
+  require_(isFinite(n)&&Math.floor(n)===n&&n>=0&&n<=60,"VALIDATION_ERROR","Bulan akses materi harus berupa angka bulat 0-60 (0 = langsung bisa diakses).");
+  return n;
+}

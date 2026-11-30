@@ -77,44 +77,28 @@ function adminDeleteSyllabus_(token,id) {
   return {deleted:true};
 }
 
-// Bulan default materi dapat diakses (Access_Month). Kolom dibuat otomatis jika sheet belum dimigrasi.
-function ensureMaterialSchema_() { ensureSheet_("Data_Material",COGNIORA_SCHEMA.Data_Material); }
-function materialAccessMonth_(value,fallback) { var n=Math.round(toNumber_(value,fallback||1)); return Math.min(36,Math.max(1,n)); }
-
 function adminMaterials_(token,filters) {
   assertAdmin_(getAuthContext_(token,"ADMIN"));
   var rows=sheetToObjects_("Data_Material");
-  return rows.map(function(m){return {id:m.ID_Material,title:m.Judul,type:m.Tipe,description:m.Deskripsi||"",syllabus_id:m.ID_Syllabus||"",youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||"",status:m.Status,access_month:materialAccessMonth_(m.Access_Month,1)};});
+  return rows.map(function(m){return {id:m.ID_Material,title:m.Judul,type:m.Tipe,description:m.Deskripsi||"",syllabus_id:m.ID_Syllabus||"",youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||"",status:m.Status,unlock_month:Number(m.Unlock_Month_No||0)};});
 }
 
 function adminSaveMaterial_(token,data) {
   var ctx=getAuthContext_(token,"ADMIN"), id=String(data.id_material||"").trim();
-  ensureMaterialSchema_();
   var existing=id?findOne_("Data_Material","ID_Material",id):null;
   if(id) require_(existing,"NOT_FOUND","Material not found.");
-  var obj={ID_Material:id||makeId_("MAT"),Judul:String(data.title||"").trim(),Tipe:String(data.type||"MODULE").toUpperCase(),Deskripsi:String(data.description||""),ID_Syllabus:String(data.syllabus_id||(existing&&existing.ID_Syllabus)||""),YouTube_Video_ID:String(data.youtube_video_id||""),Drive_File_ID:String(data.drive_file_id||""),External_URL:String(data.external_url||""),Status:String(data.status||"ACTIVE").toUpperCase(),Created_At:existing?(existing.Created_At||now_()):now_(),Updated_At:now_(),Created_By:existing?(existing.Created_By||ctx.userId):ctx.userId,Access_Month:materialAccessMonth_((data.access_month!==undefined&&data.access_month!=="")?data.access_month:(existing&&existing.Access_Month),1)};
+  var obj={ID_Material:id||makeId_("MAT"),Judul:String(data.title||"").trim(),Tipe:String(data.type||"MODULE").toUpperCase(),Deskripsi:String(data.description||""),ID_Syllabus:String(data.syllabus_id||(existing&&existing.ID_Syllabus)||""),YouTube_Video_ID:String(data.youtube_video_id||""),Drive_File_ID:String(data.drive_file_id||""),External_URL:String(data.external_url||""),Status:String(data.status||"ACTIVE").toUpperCase(),Created_At:existing?(existing.Created_At||now_()):now_(),Updated_At:now_(),Created_By:existing?(existing.Created_By||ctx.userId):ctx.userId,Unlock_Month_No:normalizeUnlockMonth_(data.unlock_month,existing&&existing.Unlock_Month_No)};
   require_(obj.Judul,"VALIDATION_ERROR","Material title is required.");
   require_(["MODULE","VIDEO","DOCUMENT","LINK"].indexOf(obj.Tipe)>=0,"VALIDATION_ERROR","Invalid material type.");
   require_(["ACTIVE","INACTIVE"].indexOf(obj.Status)>=0,"VALIDATION_ERROR","Invalid material status.");
   if(obj.Tipe==="VIDEO") require_(obj.YouTube_Video_ID,"VALIDATION_ERROR","YouTube video ID is required.");
   if(existing) updateObject_("Data_Material","ID_Material",id,obj); else appendObject_("Data_Material",obj);
-  // Jika bulan default berubah, ikuti hanya batch yang masih memakai bulan default lama (pengaturan khusus batch tidak ditimpa).
-  if(existing&&materialAccessMonth_(existing.Access_Month,1)!==obj.Access_Month){
-    var oldMonth=materialAccessMonth_(existing.Access_Month,1), batchById={};
-    sheetToObjects_("Data_Batch").forEach(function(b){batchById[b.ID_Batch]=b;});
-    findMany_("Batch_Materials","ID_Material",obj.ID_Material).forEach(function(bm){
-      var b=batchById[bm.ID_Batch];
-      if(Number(bm.Month_No||1)===oldMonth&&b&&obj.Access_Month<=Math.max(1,Number(b.Durasi_Bulan||1))) updateObject_("Batch_Materials","ID_Batch_Material",bm.ID_Batch_Material,{Month_No:obj.Access_Month,Updated_At:now_()});
-    });
-  }
-  return {id:obj.ID_Material,access_month:obj.Access_Month};
+  return {id:obj.ID_Material};
 }
 
 function adminAssignMaterialToBatch_(token,data) {
   var ctx=getAuthContext_(token,"ADMIN"), batch=findOne_("Data_Batch","ID_Batch",String(data.batch_id||"")), material=findOne_("Data_Material","ID_Material",String(data.material_id||""));
   require_(batch&&material,"NOT_FOUND","Batch or material not found.");
-  data.month=(data.month===undefined||data.month==="")?materialAccessMonth_(material.Access_Month,1):data.month;
-  require_(Math.max(1,toNumber_(data.month,1))<=Math.max(1,Number(batch.Durasi_Bulan||1)),"VALIDATION_ERROR","Materi baru bisa diakses pada bulan ke-"+Math.max(1,toNumber_(data.month,1))+", sedangkan batch ini hanya "+Math.max(1,Number(batch.Durasi_Bulan||1))+" bulan.");
   var id=String(data.id_batch_material||""), existing=id?findOne_("Batch_Materials","ID_Batch_Material",id):findMany_("Batch_Materials","ID_Batch",batch.ID_Batch).filter(function(x){return x.ID_Material===material.ID_Material&&Number(x.Month_No)===Number(data.month||1);})[0];
   var obj={ID_Batch_Material:existing?existing.ID_Batch_Material:(id||makeId_("BMAT")),ID_Batch:batch.ID_Batch,ID_Material:material.ID_Material,Month_No:Math.max(1,toNumber_(data.month,1)),Required:bool_(data.required),Unlock_After_Meeting_No:Math.max(0,toNumber_(data.unlock_after_meeting,0)),Unlock_Date:String(data.unlock_date||""),Status:String(data.status||"ACTIVE"),Created_At:existing?existing.Created_At:now_(),Updated_At:now_()};
   if(existing) updateObject_("Batch_Materials","ID_Batch_Material",existing.ID_Batch_Material,obj); else appendObject_("Batch_Materials",obj);
@@ -140,7 +124,6 @@ function adminAssignMaterialToBatches_(token,data) {
     require_(batch,"NOT_FOUND","Salah satu batch yang dipilih tidak ditemukan.");
     require_(String(batch.Status||"").toUpperCase()!=="CANCELLED","VALIDATION_ERROR","Batch yang dibatalkan tidak dapat menerima materi.");
   });
-  var accessMonth=materialAccessMonth_(material.Access_Month,1);
 
   var rows=sheetToObjects_("Batch_Materials").filter(function(x){return String(x.ID_Material)===materialId;});
   var selectedMap={}; uniqueIds.forEach(function(id){selectedMap[id]=true;});
@@ -163,12 +146,11 @@ function adminAssignMaterialToBatches_(token,data) {
   uniqueIds.forEach(function(batchId){
     var exists=rows.some(function(row){return String(row.ID_Batch)===batchId;});
     if(exists) return;
-    require_(accessMonth<=Math.max(1,Number(batchMap[batchId].Durasi_Bulan||1)),"VALIDATION_ERROR","Materi ini baru bisa diakses pada bulan ke-"+accessMonth+", sedangkan batch "+(batchMap[batchId].Nama_Batch||batchId)+" hanya "+Math.max(1,Number(batchMap[batchId].Durasi_Bulan||1))+" bulan.");
     appendObject_("Batch_Materials",{
       ID_Batch_Material:makeId_("BMAT"),
       ID_Batch:batchId,
       ID_Material:materialId,
-      Month_No:accessMonth,
+      Month_No:1,
       Required:false,
       Unlock_After_Meeting_No:0,
       Unlock_Date:"",
@@ -267,12 +249,11 @@ function batchMaterialClient_(bm,m,b) {
   return {batch_material_id:bm?bm.ID_Batch_Material:"",material_id:m.ID_Material,batch_id:bm?bm.ID_Batch:"",batch_name:b?b.Nama_Batch:"",
     month:bm?Number(bm.Month_No||1):1,unlock_after_meeting:bm?Number(bm.Unlock_After_Meeting_No||0):0,unlock_date:bm?toClientDate_(bm.Unlock_Date):"",
     required:bm?bool_(bm.Required):false,status:bm?String(bm.Status||"ACTIVE"):"UNASSIGNED",unassigned:!bm,
-    title:m.Judul,type:m.Tipe,description:m.Deskripsi||"",youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||""};
+    title:m.Judul,type:m.Tipe,description:m.Deskripsi||"",youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||"",unlock_month:Number(m.Unlock_Month_No||0)};
 }
 
 function adminSaveBatchMaterial_(token,data) {
   var ctx=getAuthContext_(token,"ADMIN");
-  ensureMaterialSchema_();
   var batch=findOne_("Data_Batch","ID_Batch",String(data.batch_id||"").trim());
   require_(batch,"VALIDATION_ERROR","Pilih batch terlebih dahulu.");
   var month=Math.max(1,toNumber_(data.month,1));
@@ -299,7 +280,7 @@ function adminSaveBatchMaterial_(token,data) {
     if(shared) mat=null;
   }
   var matObj={ID_Material:mat?mat.ID_Material:makeId_("MAT"),Judul:title,Tipe:type,Deskripsi:String(data.description||""),ID_Syllabus:mat?String(mat.ID_Syllabus||""):"",
-    YouTube_Video_ID:yt,Drive_File_ID:drive,External_URL:ext,Status:"ACTIVE",Created_At:mat?(mat.Created_At||now_()):now_(),Updated_At:now_(),Created_By:mat?(mat.Created_By||ctx.userId):ctx.userId,Access_Month:materialAccessMonth_(mat&&mat.Access_Month,month)};
+    YouTube_Video_ID:yt,Drive_File_ID:drive,External_URL:ext,Status:"ACTIVE",Created_At:mat?(mat.Created_At||now_()):now_(),Updated_At:now_(),Created_By:mat?(mat.Created_By||ctx.userId):ctx.userId,Unlock_Month_No:normalizeUnlockMonth_(data.unlock_month,mat&&mat.Unlock_Month_No)};
   if(mat) updateObject_("Data_Material","ID_Material",mat.ID_Material,matObj); else appendObject_("Data_Material",matObj);
 
   var bmObj={ID_Batch_Material:existingBm?existingBm.ID_Batch_Material:makeId_("BMAT"),ID_Batch:batch.ID_Batch,ID_Material:matObj.ID_Material,Month_No:month,

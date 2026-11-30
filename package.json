@@ -9,6 +9,7 @@
     "gas:push": "cd gas && clasp push",
     "gas:push:force": "cd gas && clasp push --force",
     "gas:open": "cd gas && clasp open-script",
-    "gas:deployments": "cd gas && clasp deployments"
+    "gas:deployments": "cd gas && clasp deployments",
+    "test": "node tests/tests.js && node tests/proxy.test.js"
   }
 }

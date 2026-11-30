@@ -1,10 +1,11 @@
 function getLoginUrl_() {
-  // V41: link login di semua email = URL Vercel (bukan URL Google Script). Ubah di 00_Config.gs -> COGNIORA_LOGIN_URL.
-  var url=String(COGNIORA_LOGIN_URL||"").trim();
+  // URL login diprioritaskan dari Script Properties agar tidak terekspos di repository.
+  var propsUrl=""; try { propsUrl=PropertiesService.getScriptProperties().getProperty("COGNIORA_LOGIN_URL")||""; } catch(e) {}
+  var url=String(propsUrl||COGNIORA_LOGIN_URL||"").trim();
   if(url) return url;
   var configured=getSetting_("LOGIN_URL","");
   if(configured) return configured;
-  return "https://cogniora.my.id";
+  return "";
 }
 
 // V43: semua email memakai satu format rapi. Label dan titik dua SELALU sejajar:
