@@ -97,7 +97,7 @@ function studentProgressOverview_(token) {
   for(var m=1;m<=max;m++){
     var r=reports.filter(function(x){return Number(x.Month_No)===m;})[0];
     var mm=studentMonthMeetings_(e,m); myMeetings+=mm.done;
-    var item={month:m,label:monthLabel_(m),completed:completed.indexOf(m)>=0,meetings_done:mm.done,meetings_total:per>0?per:mm.scheduled,
+    var item={month:m,label:monthLabel_(m),completed:completed.indexOf(m)>=0,meetings_done:mm.done,meetings_total:per>0?per:mm.scheduled,attendance:mm.counts,
       scores:null,average:null,feedback:{},general_feedback:"",achievements:achs.filter(function(a){return Number(a.month)===m;})};
     if(r){
       item.scores={listening:Number(r.Listening||0),speaking:Number(r.Speaking||0),reading:Number(r.Reading||0),writing:Number(r.Writing||0),grammar:Number(r.Grammar||0)};
@@ -159,31 +159,41 @@ function completedMonths_(e) {
   return out;
 }
 
-// V38: sebuah bulan SELESAI bila (1) seluruh pertemuan bulan itu sudah diinput kehadirannya untuk siswa ini
-// dan (2) nilai bulanan siswa >= Minimum_Score batch. Material dan assignment BUKAN syarat penyelesaian.
+// V43: sebuah bulan SELESAI bila seluruh pertemuan bulan itu sudah BERJALAN (jumlah pertemuan = Pertemuan_Per_Bulan batch,
+// mis. 4 atau 8). Status kehadiran siswa (PRESENT / LATE / ABSENT / EXCUSED) TIDAK mempengaruhi penyelesaian bulan:
+// pertemuan tetap berjalan dan tidak diulang. Siswa yang tidak hadir/izin tetap tercatat apa adanya, dan siswa yang
+// terlambat (LATE) dianggap hadir. Persentase kehadiran minimum dan nilai minimum tetap diperiksa pada syarat sertifikat
+// (certificateEligibility_), bukan pada pembukaan bulan berikutnya. Material dan assignment BUKAN syarat penyelesaian.
+//
+// Sebuah pertemuan dihitung BERJALAN bila jadwalnya sudah selesai di tingkat batch (attendance sudah diinput untuk batch
+// itu, atau status COMPLETED lama). Siswa yang belum punya baris attendance pada pertemuan yang sudah berjalan
+// (mis. lupa diinput tutor / bergabung di tengah batch) tidak menahan kemajuan bulan; statusnya tampil NOT_RECORDED.
 function studentMonthMeetings_(e,m) {
   var info=doneScheduleMap_(e.ID_Batch);
   var att=findMany_("Student_Attendance","ID_Enrollment",e.ID_Enrollment);
+  var heldIds={}; info.done.forEach(function(x){heldIds[x.ID_Schedule]=true;});
   var sch=info.schedules.filter(function(x){return Number(x.Month_No||1)===m;});
-  var all={}, got={}, recorded=[];
+  var all={}, held={}, statusByKey={}, recorded=[];
   sch.forEach(function(s){
     var key=Number(s.Meeting_No||0); all[key]=true;
     var a=att.filter(function(x){return x.ID_Schedule===s.ID_Schedule;})[0];
-    if(a){ got[key]=true; recorded.push(a); }
+    if(a){ recorded.push(a); if(!statusByKey[key]) statusByKey[key]=String(a.Status||""); }
+    if(heldIds[s.ID_Schedule]) held[key]=true;
   });
-  return {scheduled:Object.keys(all).length,done:Object.keys(got).length,recorded:recorded};
+  var counts={present:0,late:0,absent:0,excused:0,not_recorded:0};
+  Object.keys(held).forEach(function(k){
+    var st=statusByKey[k];
+    if(st==="PRESENT") counts.present++; else if(st==="LATE") counts.late++;
+    else if(st==="ABSENT") counts.absent++; else if(st==="EXCUSED") counts.excused++; else counts.not_recorded++;
+  });
+  return {scheduled:Object.keys(all).length,done:Object.keys(held).length,recorded:recorded,counts:counts};
 }
 
 function monthIsComplete_(e,m) {
   var batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch); if(!batch) return false;
   var mm=studentMonthMeetings_(e,m), perMonth=Number(batch.Pertemuan_Per_Bulan||0);
   var required=perMonth>0?perMonth:mm.scheduled;
-  if(required<=0 || mm.done<required) return false;
-  var present=mm.recorded.filter(function(a){return ["PRESENT","LATE"].indexOf(a.Status)>=0;}).length;
-  if(mm.recorded.length && present/mm.recorded.length*100 < Number(batch.Minimum_Attendance||80)) return false;
-  var rep=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment).filter(function(x){return Number(x.Month_No)===m;})[0];
-  if(!rep || Number(rep.Average||0) < Number(batch.Minimum_Score||75)) return false;
-  return true;
+  return required>0 && mm.done>=required;
 }
 
 function adminOverview_(token) {

@@ -3850,7 +3850,7 @@ App.openBatchForm = function(row=null){
       document.getElementById('view-reports').innerHTML=
        `<div class="page-head"><div><h1>Progress</h1><p>Rekap nilai dan achievement setiap bulan.</p></div></div>
         <div class="v37-stats"><div class="card"><small>Learning Progress</small><strong>${L.percentage||0}%</strong><div class="progress-track"><div class="progress-bar" style="width:${L.percentage||0}%"></div></div></div><div class="card"><small>Pertemuan Selesai</small><strong>${M.done||0}${M.total?`/${M.total}`:''}</strong><span class="muted">${M.per_month?`${M.per_month} pertemuan/bulan`:''}</span></div><div class="card"><small>Rata-rata Nilai</small><strong>${d.overall_average!=null?d.overall_average:'-'}</strong></div><div class="card"><small>Achievement</small><strong>${d.achievements_total||0}</strong></div></div>
-        ${months.map(m=>`<details class="v37-month" ${m.month===Number(d.current_month||1)?'open':''}><summary><span class="v37-m-title">${esc(m.label||('Month '+m.month))}</span><span class="tag ${m.completed?'success':''}">${m.completed?'Selesai':'Berjalan'}</span>${m.meetings_total?`<span class="tag">${m.meetings_done}/${m.meetings_total} pertemuan</span>`:''}<span class="tag">Nilai ${m.average!=null?m.average:'-'}</span><span class="tag">${(m.achievements||[]).length} achievement</span></summary><div class="v37-body">${m.scores?`<div class="report-list">${aspects.map(a=>`<div class="report-item"><div class="item-row"><div style="flex:1"><div class="item-title">${a[0]}</div><div class="progress-track"><div class="progress-bar" style="width:${Number(m.scores[a[1]]||0)}%"></div></div><div class="muted">${esc((m.feedback||{})[a[1]]||'Belum ada feedback.')}</div></div><strong style="font-size:22px;color:var(--primary)">${m.scores[a[1]]}</strong></div></div>`).join('')}</div>${m.general_feedback?`<div class="muted" style="margin-top:10px"><strong>General Feedback:</strong> ${esc(m.general_feedback)}</div>`:''}`:'<div class="empty">Nilai bulan ini belum tersedia.</div>'}<h3 style="margin:16px 0 8px">Achievement</h3>${(m.achievements||[]).length?`<div class="v37-ach-grid">${m.achievements.map(ach).join('')}</div>`:'<div class="empty">Belum ada achievement bulan ini.</div>'}</div></details>`).join('')||'<div class="empty">Belum ada data progress.</div>'}`;
+        ${months.map(m=>`<details class="v37-month" ${m.month===Number(d.current_month||1)?'open':''}><summary><span class="v37-m-title">${esc(m.label||('Month '+m.month))}</span><span class="tag ${m.completed?'success':''}">${m.completed?'Selesai':'Berjalan'}</span>${m.meetings_total?`<span class="tag">${m.meetings_done}/${m.meetings_total} pertemuan</span>`:''}${m.attendance&&m.meetings_done?`<span class="tag">Hadir ${(m.attendance.present||0)+(m.attendance.late||0)}${m.attendance.late?` (${m.attendance.late} terlambat)`:''} • Tidak hadir ${m.attendance.absent||0} • Izin ${m.attendance.excused||0}</span>`:''}<span class="tag">Nilai ${m.average!=null?m.average:'-'}</span><span class="tag">${(m.achievements||[]).length} achievement</span></summary><div class="v37-body">${m.scores?`<div class="report-list">${aspects.map(a=>`<div class="report-item"><div class="item-row"><div style="flex:1"><div class="item-title">${a[0]}</div><div class="progress-track"><div class="progress-bar" style="width:${Number(m.scores[a[1]]||0)}%"></div></div><div class="muted">${esc((m.feedback||{})[a[1]]||'Belum ada feedback.')}</div></div><strong style="font-size:22px;color:var(--primary)">${m.scores[a[1]]}</strong></div></div>`).join('')}</div>${m.general_feedback?`<div class="muted" style="margin-top:10px"><strong>General Feedback:</strong> ${esc(m.general_feedback)}</div>`:''}`:'<div class="empty">Nilai bulan ini belum tersedia.</div>'}<h3 style="margin:16px 0 8px">Achievement</h3>${(m.achievements||[]).length?`<div class="v37-ach-grid">${m.achievements.map(ach).join('')}</div>`:'<div class="empty">Belum ada achievement bulan ini.</div>'}</div></details>`).join('')||'<div class="empty">Belum ada data progress.</div>'}`;
     }catch(e){this.renderStudentError('view-reports',e)}
   };
 
@@ -3862,7 +3862,7 @@ App.openBatchForm = function(row=null){
       const root=document.getElementById('view-classroom');if(!root)return r;root.querySelector('.v37-locked-note')?.remove();
       const isVideo=(mode||sessionStorage.getItem('cogniora_learning_mode'))==='videos';
       const locked=(this.data?.materials||[]).filter(x=>x.locked&&(isVideo?x.type==='VIDEO':x.type!=='VIDEO'));
-      if(locked.length){const n=document.createElement('div');n.className='v37-locked-note';n.innerHTML=`<i class="bi bi-lock"></i> ${locked.length} ${isVideo?'video':'modul'} akan terbuka setelah pertemuan terkait selesai (attendance dicatat tutor) atau pada tanggal unlock.`;root.appendChild(n);}
+      if(locked.length){const n=document.createElement('div');n.className='v37-locked-note';const byMonth=locked.some(x=>/^Available in Month/.test(String(x.lock_reason||'')));n.innerHTML=`<i class="bi bi-lock"></i> ${locked.length} ${isVideo?'video':'modul'} akan terbuka setelah pertemuan terkait selesai (attendance dicatat tutor)${byMonth?', saat bulan sebelumnya selesai (semua pertemuan bulan itu berjalan),':''} atau pada tanggal unlock.`;root.appendChild(n);}
     }catch(e){}
     return r;
   };
@@ -3913,11 +3913,13 @@ App.openBatchForm = function(row=null){
   const esc=s=>App.escape(s==null?'':String(s));
   const meetHref=u=>{const s=String(u||'').trim();if(!s)return'';if(/^https?:\/\//i.test(s))return s;if(/^\/\//.test(s))return'https:'+s;if(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(s))return'https://meet.google.com/'+s.toLowerCase();return'https://'+s.replace(/^\/+/,'')};
   const isOpen=x=>['ACTIVE','PLANNED'].includes(String(x.status||''))&&!x.done;
+  // V43: status kehadiran siswa sendiri. Terlambat dihitung hadir; tidak hadir/izin tetap tercatat apa adanya.
+  const attTag=x=>{const m={PRESENT:['Hadir','success'],LATE:['Hadir (terlambat)','warn'],ABSENT:['Tidak hadir','danger'],EXCUSED:['Izin','warn'],NOT_RECORDED:['Kehadiran belum dicatat','']}[String(x.attendance_status||'')];return m?`<span class="tag ${m[1]}">${m[0]}</span>`:''};
 
   /* ---- Schedule student: EXPIRED/selesai = history (tanpa tombol Join) ---- */
   App.scheduleCard=function(x){
     const href=meetHref(x.meet_url),open=isOpen(x),canJoin=open&&x.type==='GOOGLE_MEET'&&href;
-    return `<div class="class-item ${open?'':'is-history'}"><div class="item-row"><div><div class="item-title">${esc(x.title||'Class')}</div><div class="muted">${esc(x.type==='GOOGLE_MEET'?'Google Meet':'Learning Source')} • Month ${esc(x.month)} • Meeting ${esc(x.meeting)}</div><div class="item-meta"><span class="tag">${esc(x.date||'')}</span><span class="tag">${esc(x.start||'')}</span><span class="tag ${open?'':'muted-tag'}">${esc(x.done&&x.status!=='EXPIRED'?'COMPLETED':x.status)}</span></div></div>${canJoin?`<a class="btn btn-primary" href="${App.escapeAttr(href)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-camera-video"></i> Join</a>`:''}</div></div>`;
+    return `<div class="class-item ${open?'':'is-history'}"><div class="item-row"><div><div class="item-title">${esc(x.title||'Class')}</div><div class="muted">${esc(x.type==='GOOGLE_MEET'?'Google Meet':'Learning Source')} • Month ${esc(x.month)} • Meeting ${esc(x.meeting)}</div><div class="item-meta"><span class="tag">${esc(x.date||'')}</span><span class="tag">${esc(x.start||'')}</span><span class="tag ${open?'':'muted-tag'}">${esc(x.done&&x.status!=='EXPIRED'?'COMPLETED':x.status)}</span>${attTag(x)}</div></div>${canJoin?`<a class="btn btn-primary" href="${App.escapeAttr(href)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-camera-video"></i> Join</a>`:''}</div></div>`;
   };
   App.loadSchedule=async function(){
     this.renderLoading('view-schedule');
@@ -3967,6 +3969,10 @@ App.openBatchForm = function(row=null){
     if(!cards.length||cards.length!==list.length) return;
     const months=[...new Set(list.map(x=>Number(x.month||1)))].sort((a,b)=>a-b);
     const cur=Number(this.dashboard?.enrollment?.current_month||1);
+    // V43: bulan yang materinya masih terkunci (mis. Month 2 sebelum Month 1 selesai) tetap tampil di dropdown sebagai opsi nonaktif,
+    // lalu otomatis bisa dipilih begitu bulan sebelumnya selesai dan materinya terbuka.
+    const lockedMonths=[...new Set((this.data?.materials||[]).filter(x=>x.locked&&(isVideo?x.type==='VIDEO':x.type!=='VIDEO')).map(x=>Number(x.month||1)))].filter(m=>!months.includes(m)&&m>cur).sort((a,b)=>a-b);
+    const allMonths=[...months,...lockedMonths].sort((a,b)=>a-b);
     const saved=Number(sessionStorage.getItem('cogniora_learning_month')||0);
     const pick=months.includes(saved)?saved:(months.includes(cur)?cur:(months.filter(m=>m<=cur).pop()||months[0]));
     let sel=root.querySelector('#learningMonthSelect');
@@ -3978,7 +3984,7 @@ App.openBatchForm = function(row=null){
       head.appendChild(sel);head.appendChild(count);
     }
     if(!sel) return;
-    sel.innerHTML=months.map(m=>`<option value="${m}" ${m===pick?'selected':''}>Month ${m}</option>`).join('');
+    sel.innerHTML=allMonths.map(m=>months.includes(m)?`<option value="${m}" ${m===pick?'selected':''}>Month ${m}</option>`:`<option value="${m}" disabled>Month ${m} (terkunci)</option>`).join('');
     const apply=()=>{
       const m=Number(sel.value);sessionStorage.setItem('cogniora_learning_month',String(m));
       let n=0;cards.forEach((c,i)=>{const show=Number(list[i].month||1)===m;c.style.display=show?'':'none';if(show)n++;});

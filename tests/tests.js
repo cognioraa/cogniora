@@ -219,6 +219,79 @@ const F = () => build(dir ? { dir } : {});
   check('T12c', 'New password works for login and the old one no longer does', login.ok && !oldLogin.ok);
 }
 
+// ---------- T13: penyelesaian bulan & status kehadiran (V43) ----------
+{
+  // Batch A: 4 pertemuan/bulan. Fixture sudah punya M1/P1 dan M1/P2; tambah P3, P4 dan 4 pertemuan Month 2.
+  const mkSched = (f, id, month, no, date) => f.mk('Data_Schedule', { ID_Schedule: id, ID_Batch: 'BAT-A', Month_No: month, Meeting_No: no, Tipe: 'GOOGLE_MEET', Judul: 'Meet ' + id, Tanggal: date, Jam_Mulai: '19:00', Jam_Selesai: '20:00', Google_Meet_URL: 'https://meet.google.com/abc-defg-hij', ID_Material: '', Requires_Attendance: true, Status: 'ACTIVE', Created_At: f.R('now_()'), Updated_At: f.R('now_()'), Created_By: 'ADM-OWNER' });
+  const setup = per => {
+    const f = F();
+    f.R('updateObject_("Data_Batch","ID_Batch","BAT-A",{Pertemuan_Per_Bulan:' + per + '})');
+    for (let n = 3; n <= per; n++) mkSched(f, 'SCH-A' + n, 1, n, '2026-11-2' + (n % 10));
+    for (let n = 1; n <= per; n++) mkSched(f, 'SCH-M2-' + n, 2, n, '2026-12-0' + (n % 10));
+    const m = f.call('adminSaveMaterial_', f.tok.owner, { title: 'Bulan 2 mat', type: 'MODULE', drive_file_id: 'D1', unlock_month: 2 });
+    f.call('adminAssignMaterialToBatch_', f.tok.owner, { material_id: m.id, batch_id: 'BAT-A', month: 1, status: 'ACTIVE' });
+    return f;
+  };
+  const att = (f, sch, st) => f.call('adminSaveAttendance_', f.tok.owner, { schedule_id: sch, enrollment_id: 'ENR1', status: st });
+  const enr = f => f.R('findOne_("Data_Enrollment","ID_Enrollment","ENR1")');
+  const mat = f => f.call('studentMaterials_', f.tok.s1, {}).find(x => x.title === 'Bulan 2 mat');
+
+  // 4 pertemuan: hadir, terlambat, tidak hadir, izin -> bulan 1 SELESAI, tanpa menunggu nilai bulanan / persentase hadir
+  let f = setup(4);
+  check('T13a', 'Month 1 is still locked before all 4 meetings have run', f.call('completedMonths_', enr(f)).length === 0 && mat(f).locked === true);
+  ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].forEach((st, i) => att(f, 'SCH-A' + (i + 1), st));
+  const live = f.call('liveEnrollmentProgress_', enr(f));
+  check('T13b', '4 meetings recorded (present/late/absent/excused) completes Month 1 and moves student to Month 2', JSON.stringify(f.call('completedMonths_', enr(f))) === '[1]' && live.month === 2, JSON.stringify(live));
+  check('T13c', 'Month-2 material (unlock_month=2, assigned as Month 1) opens after Month 1 and is listed under Month 2', mat(f).locked === false && mat(f).month === 2, 'locked=' + mat(f).locked + ' month=' + mat(f).month);
+
+  // Siswa yang absen total tetap lanjut; status tetap ABSENT / EXCUSED, LATE tetap dianggap hadir
+  f = setup(4);
+  ['ABSENT', 'ABSENT', 'EXCUSED', 'ABSENT'].forEach((st, i) => att(f, 'SCH-A' + (i + 1), st));
+  check('T13d', 'A student who was absent/excused for every meeting still completes the month (meeting is not repeated)', JSON.stringify(f.call('completedMonths_', enr(f))) === '[1]');
+  const sched = f.call('studentSchedule_', f.tok.s1);
+  const st = id => sched.find(x => x.id === id).attendance_status;
+  check('T13e', 'Student schedule keeps the real attendance status (ABSENT / EXCUSED), not a rewritten one', st('SCH-A1') === 'ABSENT' && st('SCH-A3') === 'EXCUSED', st('SCH-A1') + '/' + st('SCH-A3'));
+  const ov = f.call('studentProgressOverview_', f.tok.s1).months[0];
+  check('T13f', 'Progress overview exposes per-month attendance breakdown', ov.attendance.absent === 3 && ov.attendance.excused === 1 && ov.completed === true, JSON.stringify(ov.attendance));
+
+  f = setup(4);
+  ['LATE', 'PRESENT', 'LATE', 'PRESENT'].forEach((s2, i) => att(f, 'SCH-A' + (i + 1), s2));
+  const ov2 = f.call('studentProgressOverview_', f.tok.s1).months[0];
+  check('T13g', 'LATE is reported as a late attendance (counted present), month completes', ov2.attendance.late === 2 && ov2.attendance.present === 2 && ov2.completed === true, JSON.stringify(ov2.attendance));
+
+  // 3 dari 4 pertemuan -> belum selesai
+  f = setup(4);
+  ['PRESENT', 'PRESENT', 'PRESENT'].forEach((s2, i) => att(f, 'SCH-A' + (i + 1), s2));
+  check('T13h', 'Only 3 of 4 meetings run -> Month 1 not completed yet, Month-2 material stays locked', f.call('completedMonths_', enr(f)).length === 0 && mat(f).locked === true);
+
+  // Batch 8 pertemuan/bulan
+  f = setup(8);
+  for (let n = 1; n <= 7; n++) att(f, 'SCH-A' + n, n % 2 ? 'PRESENT' : 'ABSENT');
+  const before = f.call('completedMonths_', enr(f)).length;
+  att(f, 'SCH-A8', 'LATE');
+  check('T13i', '8-meeting batch: Month completes exactly at the 8th meeting', before === 0 && JSON.stringify(f.call('completedMonths_', enr(f))) === '[1]', 'before=' + before);
+
+  // Bulan 2 tidak boleh selesai sebelum bulan 1 (urutan tetap)
+  f = setup(4);
+  for (let n = 1; n <= 4; n++) att(f, 'SCH-M2-' + n, 'PRESENT');
+  check('T13j', 'Month 2 cannot be completed while Month 1 is not (sequential order kept)', f.call('completedMonths_', enr(f)).length === 0);
+
+  // Siswa tanpa baris attendance pada pertemuan yang sudah berjalan tidak menahan bulan, ditandai NOT_RECORDED
+  f = setup(4);
+  f.mk('Data_Siswa', { ID_Siswa: 'STU3', Nama_Lengkap: 'Joined late', Email: 's3@x.com', Nomor_WA: '0813', Password_Hash: 'x', Password_Salt: 'y', Must_Change_Password: false, Status_Akun: 'ACTIVE', Created_At: f.R('now_()'), Updated_At: f.R('now_()') });
+  f.mk('Data_Enrollment', { ID_Enrollment: 'ENR3', ID_Siswa: 'STU3', ID_Batch: 'BAT-A', ID_Package: 'PKG1', Tanggal_Mulai: '2026-11-01', Tanggal_Selesai: '2027-01-31', Harga_Disepakati_Per_Bulan: 250000, Status: 'ACTIVE', Current_Month: 1, Current_Meeting: 0, Completion_Status: 'IN_PROGRESS', Created_At: f.R('now_()'), Updated_At: f.R('now_()') });
+  ['PRESENT', 'PRESENT', 'PRESENT', 'PRESENT'].forEach((s2, i) => att(f, 'SCH-A' + (i + 1), s2));
+  const e3 = f.R('findOne_("Data_Enrollment","ID_Enrollment","ENR3")');
+  const c3 = f.call('studentMonthMeetings_', e3, 1).counts;
+  check('T13k', 'Student with no attendance row on held meetings is not stuck; shown as NOT_RECORDED', JSON.stringify(f.call('completedMonths_', e3)) === '[1]' && c3.not_recorded === 4, JSON.stringify(c3));
+
+  // Syarat sertifikat tetap memeriksa kehadiran minimum (aturan dipindah dari pembukaan bulan ke sertifikat)
+  f = setup(4);
+  ['ABSENT', 'ABSENT', 'ABSENT', 'ABSENT'].forEach((s2, i) => att(f, 'SCH-A' + (i + 1), s2));
+  const el = f.call('certificateEligibility_', enr(f));
+  check('T13l', 'Certificate eligibility still enforces minimum attendance and score', !el.eligible && el.reasons.some(r => /Attendance/.test(r)), el.reasons.join(' | '));
+}
+
 const failed = results.filter(r => !r.pass);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 require('fs').writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 2));

@@ -3,7 +3,15 @@ function studentSchedule_(token) {
   require_(e,"NOT_FOUND","No enrollment found.");
   require_(e.Status==="ACTIVE"||e.Status==="COMPLETED","ACCESS_RESTRICTED","Schedule is unavailable while your enrollment is inactive.");
   var info=doneScheduleMap_(e.ID_Batch);
-  return info.schedules.sort(function(a,b){return String(a.Tanggal+" "+a.Jam_Mulai).localeCompare(String(b.Tanggal+" "+b.Jam_Mulai));}).map(function(x){return scheduleClient_(x,info.attended);});
+  // V43: status kehadiran siswa sendiri per pertemuan. LATE dihitung hadir (terlambat); ABSENT/EXCUSED tetap tercatat apa adanya;
+  // pertemuan yang sudah berjalan tanpa baris attendance untuk siswa ini ditandai NOT_RECORDED.
+  var mine={}; findMany_("Student_Attendance","ID_Enrollment",e.ID_Enrollment).forEach(function(a){mine[a.ID_Schedule]=a;});
+  return info.schedules.sort(function(a,b){return String(a.Tanggal+" "+a.Jam_Mulai).localeCompare(String(b.Tanggal+" "+b.Jam_Mulai));}).map(function(x){
+    var o=scheduleClient_(x,info.attended), a=mine[x.ID_Schedule];
+    o.attendance_status=a?String(a.Status||""):(o.done?"NOT_RECORDED":"");
+    o.attendance_note=a?String(a.Note||""):"";
+    return o;
+  });
 }
 
 function adminSchedules_(token,filters) {

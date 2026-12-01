@@ -65,7 +65,7 @@ function studentMaterials_(token,filters) {
   var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
   require_(e.Status==="ACTIVE"||e.Status==="COMPLETED","ACCESS_RESTRICTED","Learning Sources are unavailable while your enrollment is inactive.");
-  var rows=findMany_("Batch_Materials","ID_Batch",e.ID_Batch).filter(function(x){return x.Status==="ACTIVE" && (!filters || !filters.month || Number(x.Month_No)===Number(filters.month));});
+  var rows=findMany_("Batch_Materials","ID_Batch",e.ID_Batch).filter(function(x){return x.Status==="ACTIVE";});
   var highestCompletedMeeting=highestCompletedMeeting_(e.ID_Batch);
   var allProgress=findMany_("Student_Material_Progress","ID_Enrollment",e.ID_Enrollment), out=[];
   // Bulan berjalan siswa dihitung lazy (hanya bila ada materi yang dibatasi per bulan) agar tidak menambah beban baca sheet.
@@ -73,6 +73,10 @@ function studentMaterials_(token,filters) {
   rows.forEach(function(bm){
     var m=findOne_("Data_Material","ID_Material",bm.ID_Material); if(!m||m.Status!=="ACTIVE") return;
     var locked=false, reason="", unlockMonth=Math.max(0,Math.round(Number(m.Unlock_Month_No||0))||0);
+    // V43: bulan tampil = bulan terbesar antara Month_No penugasan batch dan ketentuan "bisa diakses pada bulan ke-N",
+    // sehingga materi dengan ketentuan Bulan 2 muncul di grup/dropdown Month 2 walau penugasannya tertulis Month 1.
+    var effMonth=Math.max(Number(bm.Month_No||1),unlockMonth);
+    if(filters && filters.month && effMonth!==Number(filters.month)) return;
     if(e.Status==="ACTIVE"){
       var req=Number(bm.Unlock_After_Meeting_No||0);
       var unlockDate=parseDateValue_(bm.Unlock_Date);
@@ -86,7 +90,7 @@ function studentMaterials_(token,filters) {
       id:m.ID_Material,batch_material_id:bm.ID_Batch_Material,title:m.Judul,type:m.Tipe,description:m.Deskripsi||"",
       youtube_video_id:m.YouTube_Video_ID||"",drive_file_id:m.Drive_File_ID||"",external_url:m.External_URL||"",
       thumbnail_url:m.YouTube_Video_ID?("https://i.ytimg.com/vi/"+encodeURIComponent(m.YouTube_Video_ID)+"/hqdefault.jpg"):getDriveThumbnailDataUrlSafe_(m.Drive_File_ID),
-      month:Number(bm.Month_No||1),required:bool_(bm.Required),locked:locked,lock_reason:reason,
+      month:effMonth,required:bool_(bm.Required),locked:locked,lock_reason:reason,
       progress_status:p&&p.Status||"NOT_STARTED",unlock_after_meeting:Number(bm.Unlock_After_Meeting_No||0),unlock_month:unlockMonth
     });
   });
