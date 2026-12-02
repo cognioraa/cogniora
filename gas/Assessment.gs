@@ -19,16 +19,64 @@ function assessmentMapRows_(assessmentId) {
 
 function assessmentQuestionClient_(q, map, includeAnswer) {
   var options=assessmentParseJson_(q.Options_JSON,[]);
-  var out={id:q.ID_Question,type:q.Question_Type,prompt:q.Prompt,media_type:q.Media_Type||"",media_url:q.Media_URL||"",options:options,points:Number(map&&map.Points_Override||q.Points||1),explanation:includeAnswer?(q.Explanation||""):undefined};
+  var out={id:q.ID_Question,map_id:includeAnswer&&map?map.ID_Map:undefined,type:q.Question_Type,prompt:q.Prompt,media_type:q.Media_Type||"",media_url:q.Media_URL||"",options:options,points:Number(map&&map.Points_Override||q.Points||1),explanation:includeAnswer?(q.Explanation||""):undefined};
   if(includeAnswer) out.correct_answer=assessmentParseJson_(q.Correct_Answer_JSON,null);
   return out;
+}
+
+// V44: konten pendukung assessment (teks bacaan, audio listening, gambar) disimpan di Data_Assessment.Content_JSON.
+function assessmentNormalizeContents_(value) {
+  var list=assessmentParseJson_(value,[]);
+  require_(Array.isArray(list),"VALIDATION_ERROR","Konten assessment harus berupa daftar.");
+  require_(list.length<=30,"VALIDATION_ERROR","Konten assessment maksimal 30 blok.");
+  return list.map(function(b,i){
+    b=b||{};
+    var type=String(b.type||"TEXT").toUpperCase();
+    require_(["TEXT","AUDIO","IMAGE"].indexOf(type)>=0,"VALIDATION_ERROR","Jenis konten harus TEXT, AUDIO, atau IMAGE.");
+    var out={id:String(b.id||("C"+(i+1))),type:type,title:String(b.title||"").trim().slice(0,200)};
+    if(type==="TEXT"){
+      out.text=String(b.text||"").slice(0,20000);
+      require_(out.text.trim(),"VALIDATION_ERROR","Isi teks tidak boleh kosong.");
+    } else {
+      out.file_id=String(b.file_id||"").trim();
+      out.url=String(b.url||"").trim();
+      var driveId=assessmentDriveIdFromUrl_(out.url); if(!out.file_id&&driveId){out.file_id=driveId;out.url="";}
+      require_(out.file_id||out.url,"VALIDATION_ERROR","Konten "+(type==="AUDIO"?"audio":"gambar")+" membutuhkan file atau URL.");
+      require_(!out.url||/^https:\/\//i.test(out.url),"VALIDATION_ERROR","URL media harus diawali https://.");
+    }
+    return out;
+  });
+}
+
+// Tautan Google Drive yang ditempel (…/file/d/ID/view atau …?id=ID) diubah menjadi file_id agar bisa diputar/ditampilkan.
+function assessmentDriveIdFromUrl_(url) {
+  var u=String(url||"");
+  if(!/^https:\/\/(drive|docs)\.google\.com\//i.test(u)) return "";
+  var m=u.match(/\/d\/([A-Za-z0-9_-]{10,})/)||u.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  return m?m[1]:"";
+}
+
+function assessmentMediaSrc_(type,fileId,url) {
+  if(fileId) return type==="IMAGE"?"https://lh3.googleusercontent.com/d/"+fileId:"https://drive.google.com/uc?export=download&id="+fileId;
+  return String(url||"");
+}
+
+function assessmentContentsClient_(assessment) {
+  var list=[];
+  try { list=assessmentParseJson_(assessment&&assessment.Content_JSON,[]); } catch(e) { return []; }
+  if(!Array.isArray(list)) return [];
+  return list.map(function(b){
+    var out={id:b.id,type:b.type,title:b.title||""};
+    if(b.type==="TEXT") out.text=b.text||""; else {out.file_id=b.file_id||"";out.url=b.url||"";out.src=assessmentMediaSrc_(b.type,b.file_id,b.url);}
+    return out;
+  });
 }
 
 function adminAssessments_(token, filters) {
   assessmentOwner_(token); filters=filters||{};
   var batches={};sheetToObjects_("Data_Batch").forEach(function(b){batches[b.ID_Batch]=b;});
   return sheetToObjects_("Data_Assessment").filter(function(a){return (!filters.batch_id||a.Batch_ID===filters.batch_id)&&(!filters.status||a.Status===filters.status);}).sort(function(a,b){return String(b.Created_At).localeCompare(String(a.Created_At));}).map(function(a){
-    return {id:a.ID_Assessment,title:a.Title,description:a.Description,type:a.Assessment_Type,batch_id:a.Batch_ID,batch_name:batches[a.Batch_ID]&&batches[a.Batch_ID].Nama_Batch,start_at:a.Start_At,end_at:a.End_At,duration:Number(a.Duration_Minutes||0),max_attempts:Number(a.Max_Attempts||1),randomize_questions:bool_(a.Randomize_Questions),randomize_options:bool_(a.Randomize_Options),show_score:bool_(a.Show_Score),status:a.Status,question_count:assessmentMapRows_(a.ID_Assessment).length};
+    return {id:a.ID_Assessment,title:a.Title,description:a.Description,type:a.Assessment_Type,batch_id:a.Batch_ID,batch_name:batches[a.Batch_ID]&&batches[a.Batch_ID].Nama_Batch,start_at:a.Start_At,end_at:a.End_At,duration:Number(a.Duration_Minutes||0),max_attempts:Number(a.Max_Attempts||1),randomize_questions:bool_(a.Randomize_Questions),randomize_options:bool_(a.Randomize_Options),show_score:bool_(a.Show_Score),status:a.Status,question_count:assessmentMapRows_(a.ID_Assessment).length,contents:assessmentContentsClient_(a)};
   });
 }
 
@@ -45,7 +93,9 @@ function saveAssessmentCore_(ctx, data) {
   require_(!end||!isNaN(Date.parse(end)),"VALIDATION_ERROR","End date/time is invalid.");
   require_(!start||!end||Date.parse(end)>Date.parse(start),"VALIDATION_ERROR","End date must be after start date.");
   var status=String(data.status||"DRAFT").toUpperCase();require_(["DRAFT","PUBLISHED","CLOSED","ARCHIVED"].indexOf(status)>=0,"VALIDATION_ERROR","Invalid assessment status.");
-  var obj={ID_Assessment:id||makeId_("ASM"),Title:title,Description:String(data.description||""),Assessment_Type:type,Batch_ID:batchId,Program_ID:String(data.program_id||""),Level_ID:String(data.level_id||""),Start_At:start,End_At:end,Duration_Minutes:Math.max(0,Number(data.duration_minutes||0)),Max_Attempts:Math.max(1,Number(data.max_attempts||1)),Randomize_Questions:bool_(data.randomize_questions),Randomize_Options:bool_(data.randomize_options),Show_Score:bool_(data.show_score),Status:status,Created_By:old?old.Created_By:ctx.userId,Created_At:old?(old.Created_At||now_()):now_(),Updated_At:now_()};
+  ensureSheet_("Data_Assessment",COGNIORA_SCHEMA.Data_Assessment);
+  var contentJson=(data.contents===undefined&&data.content_json===undefined)?(old?String(old.Content_JSON||""):""):JSON.stringify(assessmentNormalizeContents_(data.contents!==undefined?data.contents:data.content_json));
+  var obj={ID_Assessment:id||makeId_("ASM"),Title:title,Description:String(data.description||""),Assessment_Type:type,Batch_ID:batchId,Program_ID:String(data.program_id||""),Level_ID:String(data.level_id||""),Start_At:start,End_At:end,Duration_Minutes:Math.max(0,Number(data.duration_minutes||0)),Max_Attempts:Math.max(1,Number(data.max_attempts||1)),Randomize_Questions:bool_(data.randomize_questions),Randomize_Options:bool_(data.randomize_options),Show_Score:bool_(data.show_score),Status:status,Created_By:old?old.Created_By:ctx.userId,Created_At:old?(old.Created_At||now_()):now_(),Updated_At:now_(),Content_JSON:contentJson};
   if(old)updateObject_("Data_Assessment","ID_Assessment",id,obj);else appendObject_("Data_Assessment",obj);
   audit_(ctx,old?"UPDATE_ASSESSMENT":"CREATE_ASSESSMENT","Data_Assessment",obj.ID_Assessment,title,"SUCCESS");return {id:obj.ID_Assessment};
 }
@@ -76,6 +126,14 @@ function saveAssessmentQuestionCore_(ctx,data) {
   require_(String(data.prompt||"").trim(),"VALIDATION_ERROR","Question prompt is required.");
   if(["MCQ","MULTI_SELECT","MATCHING"].indexOf(type)>=0)require_(Array.isArray(options)&&options.length>=2,"VALIDATION_ERROR","At least two options/items are required.");
   if(type!=="ESSAY")require_(correct!==null && correct!=="","VALIDATION_ERROR","Correct answer is required for auto-graded questions.");
+  // V44: jawaban benar MCQ / Multiple Select harus salah satu pilihan yang ada (nilai pilihan = id, value, atau label).
+  if(type==="MCQ"||type==="MULTI_SELECT"){
+    var optVals=options.map(function(o){return String(o&&typeof o==="object"?(o.id!==undefined?o.id:o.value!==undefined?o.value:o.label):o).trim().toLowerCase();});
+    var picks=(type==="MULTI_SELECT"?(Array.isArray(correct)?correct:[correct]):[correct]);
+    require_(picks.length>=1,"VALIDATION_ERROR","Pilih minimal satu jawaban yang benar.");
+    picks.forEach(function(c){require_(optVals.indexOf(String(c).trim().toLowerCase())>=0,"VALIDATION_ERROR","Jawaban benar harus salah satu opsi jawaban.");});
+  }
+  if(type==="TRUE_FALSE") require_(["TRUE","FALSE"].indexOf(String(correct).trim().toUpperCase())>=0,"VALIDATION_ERROR","Jawaban benar True/False harus TRUE atau FALSE.");
   var pts=Math.max(0.1,Number(data.points||1));
   var obj={ID_Question:id||makeId_("QST"),Question_Type:type,Prompt:String(data.prompt||"").trim(),Media_Type:String(data.media_type||""),Media_URL:String(data.media_url||""),Options_JSON:JSON.stringify(options),Correct_Answer_JSON:correct===null?"":JSON.stringify(correct),Points:pts,Explanation:String(data.explanation||""),Program_ID:assessment.Program_ID||"",Level_ID:assessment.Level_ID||"",Status:String(data.status||"ACTIVE"),Created_By:old?old.Created_By:ctx.userId,Created_At:old?(old.Created_At||now_()):now_(),Updated_At:now_()};
   if(old)updateObject_("Data_Question_Bank","ID_Question",id,obj);else appendObject_("Data_Question_Bank",obj);
@@ -97,6 +155,37 @@ function tutorSaveAssessmentQuestion_(token,data) {
     require_(existingQuestion && linked && String(existingQuestion.Created_By||"")===String(ctx.userId),"AUTH_FORBIDDEN","Tutor may only edit questions they created for this assessment.");
   }
   return saveAssessmentQuestionCore_(ctx,data);
+}
+
+function tutorRemoveAssessmentQuestion_(token,data) {
+  var ctx=v2TutorOrOwner_(token), mapId=String((data||{}).map_id||""), m=findOne_("Assessment_Question_Map","ID_Map",mapId);
+  require_(m,"NOT_FOUND","Assessment question mapping not found.");
+  var assessment=findOne_("Data_Assessment","ID_Assessment",m.ID_Assessment), q=findOne_("Data_Question_Bank","ID_Question",m.ID_Question);
+  require_(assessment&&assessment.Batch_ID,"AUTH_FORBIDDEN","Tutor can only edit questions for batch-specific assessments.");
+  requireTutorBatch_(ctx,assessment.Batch_ID);
+  require_(q&&String(q.Created_By||"")===String(ctx.userId),"AUTH_FORBIDDEN","Tutor may only remove questions they created for this assessment.");
+  deleteById_("Assessment_Question_Map","ID_Map",mapId);audit_(ctx,"REMOVE_ASSESSMENT_QUESTION","Assessment_Question_Map",mapId,m.ID_Question,"SUCCESS");return {removed:true};
+}
+
+// V44: unggah audio / gambar untuk konten assessment (owner atau tutor). File disimpan di COGNIORA/Assessments dan dapat dilihat lewat tautan.
+function assessmentMediaUploadForm_(form) {
+  form=form||{};
+  var ctx=v2TutorOrOwner_(String(form.token||"")), blob=form.file;
+  require_(blob,"FILE_INVALID","No file received.");
+  var kind=String(form.kind||"").toUpperCase();
+  require_(kind==="AUDIO"||kind==="IMAGE","VALIDATION_ERROR","Jenis media harus AUDIO atau IMAGE.");
+  var mime=String(blob.getContentType()||"").toLowerCase(), fname=String(blob.getName()||"").toLowerCase();
+  if(kind==="AUDIO") require_(/^audio\//.test(mime)||/\.(mp3|m4a|wav|ogg|aac)$/.test(fname),"FILE_INVALID","File audio harus MP3, M4A, WAV, OGG, atau AAC.");
+  else require_(/^image\/(jpeg|png|webp|gif)$/.test(mime),"FILE_INVALID","Gambar harus JPG, PNG, WebP, atau GIF.");
+  var bytes=blob.getBytes().length, limit=Number(getSetting_(kind==="AUDIO"?"MAX_ASSESSMENT_AUDIO_BYTES":"MAX_ASSESSMENT_IMAGE_BYTES",kind==="AUDIO"?"20971520":"5242880"));
+  require_(bytes<=limit,"FILE_TOO_LARGE","Ukuran file melebihi "+Math.round(limit/1048576)+" MB.");
+  var rootId=getSetting_("ROOT_DRIVE_FOLDER_ID","");
+  if(!rootId) rootId=ensureRootDriveStructure_().root_id;
+  var folder=getOrCreateFolder_(rootId,"Assessments");
+  var file=folder.createFile(blob.setName("ASM_"+kind+"_"+Date.now()+"_"+String(blob.getName()||"media").replace(/[\\/:*?"<>|]/g," ")));
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW); } catch(shareErr) {}
+  audit_(ctx,"UPLOAD_ASSESSMENT_MEDIA","Drive",file.getId(),kind,"SUCCESS");
+  return {file_id:file.getId(),name:file.getName(),kind:kind,src:assessmentMediaSrc_(kind,file.getId(),"")};
 }
 
 function adminAssessmentQuestions_(token, data) {
@@ -183,7 +272,7 @@ function assessmentAttemptForStudent_(attempt, assessment) {
   var manifest=assessmentParseJson_(attempt.Question_Order_JSON,[]), answerRows=findMany_("Assessment_Answers","ID_Attempt",attempt.ID_Attempt), answers={};
   answerRows.forEach(function(a){answers[a.ID_Question]=assessmentParseJson_(a.Answer_JSON,null);});
   var questions=manifest.map(function(m){var q=findOne_("Data_Question_Bank","ID_Question",m.question_id);if(!q)return null;var c=assessmentQuestionClient_(q,null,false);if(Array.isArray(c.options)&&m.option_order&&m.option_order.length)c.options=c.options.slice().sort(function(a,b){var ai=m.option_order.indexOf(String(a.id!==undefined?a.id:a.value!==undefined?a.value:a.label!==undefined?a.label:a));var bi=m.option_order.indexOf(String(b.id!==undefined?b.id:b.value!==undefined?b.value:b.label!==undefined?b.label:b));return ai-bi;});c.saved_answer=answers[c.id]===undefined?null:answers[c.id];return c;}).filter(Boolean);
-  return {attempt_id:attempt.ID_Attempt,attempt_no:Number(attempt.Attempt_No),status:attempt.Status,started_at:attempt.Started_At,deadline_at:attempt.Deadline_At,assessment:{id:assessment.ID_Assessment,title:assessment.Title,description:assessment.Description,duration:Number(assessment.Duration_Minutes||0)},questions:questions};
+  return {attempt_id:attempt.ID_Attempt,attempt_no:Number(attempt.Attempt_No),status:attempt.Status,started_at:attempt.Started_At,deadline_at:attempt.Deadline_At,assessment:{id:assessment.ID_Assessment,title:assessment.Title,description:assessment.Description,duration:Number(assessment.Duration_Minutes||0),contents:assessmentContentsClient_(assessment)},questions:questions};
 }
 
 function studentAssessmentSaveAnswer_(token,data) {

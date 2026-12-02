@@ -8,7 +8,8 @@ function certificateEligibility_(e) {
   var assignments=findMany_("Batch_Assignment","ID_Batch",e.ID_Batch).filter(function(x){var a=findOne_("Data_Assignment","ID_Assignment",x.ID_Assignment);return x.Status==="ACTIVE"&&a&&a.Status==="ACTIVE"&&bool_(a.Required);});
   var sa=findMany_("Student_Assignment","ID_Enrollment",e.ID_Enrollment);
   var assignmentPct=assignments.length?assignments.filter(function(x){return sa.some(function(y){return y.ID_Batch_Assignment===x.ID_Batch_Assignment&&y.Status==="ACCEPTED";});}).length/assignments.length*100:100;
-  var reports=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment), finalAverage=reports.length?reports.reduce(function(a,r){return a+Number(r.Average||0);},0)/reports.length:0;
+  // V44: nilai akhir = nilai progress (rata-rata nilai bulanan Data_Report), sama persis dengan panel Progress siswa.
+  var allReports=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment), reports=progressMonthlyReports_(e,allReports), progressAvg=progressOverallAverage_(e,allReports), finalAverage=progressAvg===null?0:progressAvg;
   var invoices=findMany_("Data_Invoice","ID_Enrollment",e.ID_Enrollment).filter(function(i){return String(i.Status)!=="CANCELLED";}), expectedMonths=billingMonthsForEnrollment_(e), paymentOk=expectedMonths.length>0 && expectedMonths.every(function(m){return invoices.some(function(i){return billingMonthKey_(i.Billing_Month)===m && String(i.Status)==="PAID";});});
   var reasons=[];
   if(completed.length<max) reasons.push("All months must be completed.");
@@ -35,32 +36,94 @@ function adminCertificateEligibility_(token,data) {
   return certificateEligibility_(e);
 }
 
-// V40: topik bulanan per Learning Package dibaca dari sheet Monthly_Topic (diisi manual).
-// Kecocokan: ID_Package ATAU Learning_Package (nama paket / ID paket), Month_No angka, Status bukan INACTIVE.
-function monthlyTopicsForEnrollment_(enrollment) {
-  var out={};
-  try { ensureSheet_("Monthly_Topic",COGNIORA_SCHEMA.Monthly_Topic); } catch(ensureErr) { return out; }
+// V40/V44: topik bulanan untuk sertifikat.
+// Sumber utama (V44): topik yang diisi admin per BATCH (sheet Monthly_Topic, kolom ID_Batch) lewat panel Certificate > Learning Topics.
+// Cadangan per bulan: baris lama per Learning Package (ID_Package / Learning_Package, diisi manual), lalu syllabus batch.
+function monthlyTopicRows_(enrollment) {
+  var res={topics:{},names:{}};
+  try { ensureSheet_("Monthly_Topic",COGNIORA_SCHEMA.Monthly_Topic); } catch(ensureErr) { return res; }
+  var batchId=String(enrollment&&enrollment.ID_Batch||"").trim();
   var pkg=findOne_("Data_Package","ID_Package",enrollment&&enrollment.ID_Package);
   var pkgId=String(enrollment&&enrollment.ID_Package||"").trim().toLowerCase();
   var pkgName=String(pkg&&pkg.Nama_Paket||"").trim().toLowerCase();
-  var rows=sheetToObjects_("Monthly_Topic").filter(function(r){
-    if(String(r.Status||"").toUpperCase()==="INACTIVE") return false;
+  var all=sheetToObjects_("Monthly_Topic").filter(function(r){return String(r.Status||"").toUpperCase()!=="INACTIVE";});
+  var sorter=function(a,b){return Number(a.Month_No)-Number(b.Month_No)||Number(a.Urutan||0)-Number(b.Urutan||0);};
+  var batchRows=all.filter(function(r){return batchId && String(r.ID_Batch||"").trim()===batchId;}).sort(sorter);
+  var pkgRows=all.filter(function(r){
+    if(String(r.ID_Batch||"").trim()) return false; // baris per-batch tidak ikut aturan paket
     var rid=String(r.ID_Package||"").trim().toLowerCase(), rname=String(r.Learning_Package||"").trim().toLowerCase();
     return (pkgId && (rid===pkgId || rname===pkgId)) || (pkgName && (rname===pkgName || rid===pkgName));
-  }).sort(function(a,b){return Number(a.Month_No)-Number(b.Month_No)||Number(a.Urutan||0)-Number(b.Urutan||0);});
-  rows.forEach(function(r){
-    var m=Number(r.Month_No), t=String(r.Topic||"").trim();
-    if(!m||!t) return;
-    out[m]=out[m]?out[m]+", "+t:t;
-  });
-  return out;
+  }).sort(sorter);
+  var fill=function(rows){
+    rows.forEach(function(r){
+      var m=Number(r.Month_No), t=String(r.Topic||"").trim();
+      if(!m||!t) return;
+      res.topics[m]=res.topics[m]?res.topics[m]+", "+t:t;
+      var nm=String(r.Topic_Name||"").trim();
+      if(nm) res.names[m]=res.names[m]?res.names[m]+", "+nm:nm;
+    });
+  };
+  // Bulan yang sudah diisi admin per batch dipakai apa adanya; bulan lain jatuh ke baris lama per Learning Package.
+  var batchMonths={};
+  batchRows.forEach(function(r){var m=Number(r.Month_No); if(m&&String(r.Topic||"").trim()) batchMonths[m]=true;});
+  fill(batchRows);
+  fill(pkgRows.filter(function(r){return !batchMonths[Number(r.Month_No)];}));
+  return res;
+}
+
+function monthlyTopicsForEnrollment_(enrollment) { return monthlyTopicRows_(enrollment).topics; }
+
+function learningTopicClient_(r) {
+  return {id:r.ID_Topic,batch_id:String(r.ID_Batch||""),month:Number(r.Month_No||0),name:String(r.Topic_Name||""),topic:String(r.Topic||""),order:Number(r.Urutan||1),status:String(r.Status||"ACTIVE")};
+}
+
+// Admin > Certificate > Learning Topics: pilih batch, lalu tambah topik per bulan (mis. "Topik Bulan 1" = "Talking about self").
+function adminLearningTopics_(token,data) {
+  assertAdmin_(getAuthContext_(token,"ADMIN"));
+  var batchId=String((data||{}).batch_id||"").trim();
+  var batch=findOne_("Data_Batch","ID_Batch",batchId); require_(batch,"VALIDATION_ERROR","Pilih batch terlebih dahulu.");
+  ensureSheet_("Monthly_Topic",COGNIORA_SCHEMA.Monthly_Topic);
+  var months=Math.max(1,Number(batch.Durasi_Bulan||1));
+  var rows=sheetToObjects_("Monthly_Topic").filter(function(r){return String(r.ID_Batch||"").trim()===batchId;}).sort(function(a,b){return Number(a.Month_No)-Number(b.Month_No)||Number(a.Urutan||0)-Number(b.Urutan||0);});
+  var used={}; rows.forEach(function(r){used[Number(r.Month_No)]=true;});
+  var next=months; for(var m=1;m<=months;m++){ if(!used[m]){next=m;break;} }
+  return {batch:{id:batch.ID_Batch,name:batch.Nama_Batch,months_total:months},topics:rows.map(learningTopicClient_),next_month:next};
+}
+
+function adminSaveLearningTopic_(token,data) {
+  var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx); data=data||{};
+  ensureSheet_("Monthly_Topic",COGNIORA_SCHEMA.Monthly_Topic);
+  var batch=findOne_("Data_Batch","ID_Batch",String(data.batch_id||"").trim()); require_(batch,"VALIDATION_ERROR","Pilih batch terlebih dahulu.");
+  var months=Math.max(1,Number(batch.Durasi_Bulan||1));
+  var month=Math.round(toNumber_(data.month,0));
+  require_(month>=1&&month<=months,"VALIDATION_ERROR","Bulan harus antara 1 dan "+months+".");
+  var topic=String(data.topic||"").trim(); require_(topic,"VALIDATION_ERROR","Topik wajib diisi.");
+  var name=String(data.name||"").trim()||("Topik Bulan "+month);
+  var id=String(data.id||"").trim(), old=id?findOne_("Monthly_Topic","ID_Topic",id):null;
+  if(id) require_(old&&String(old.ID_Batch||"")===String(batch.ID_Batch),"NOT_FOUND","Learning topic tidak ditemukan pada batch ini.");
+  var sameMonth=sheetToObjects_("Monthly_Topic").filter(function(r){return String(r.ID_Batch||"")===String(batch.ID_Batch)&&Number(r.Month_No)===month&&r.ID_Topic!==id;});
+  var obj={ID_Topic:old?old.ID_Topic:makeId_("TPC"),ID_Package:old?String(old.ID_Package||""):"",Learning_Package:old?String(old.Learning_Package||""):"",Month_No:month,
+    Urutan:old&&Number(old.Month_No)===month?Number(old.Urutan||1):sameMonth.length+1,Topic:topic,Status:"ACTIVE",ID_Batch:batch.ID_Batch,Topic_Name:name,
+    Created_At:old?(old.Created_At||now_()):now_(),Updated_At:now_()};
+  if(old) updateObject_("Monthly_Topic","ID_Topic",old.ID_Topic,obj); else appendObject_("Monthly_Topic",obj);
+  audit_(ctx,old?"UPDATE_LEARNING_TOPIC":"CREATE_LEARNING_TOPIC","Monthly_Topic",obj.ID_Topic,batch.ID_Batch+" | Month "+month+" | "+topic,"SUCCESS");
+  return learningTopicClient_(obj);
+}
+
+function adminDeleteLearningTopic_(token,data) {
+  var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx);
+  var id=String((data||{}).id||"").trim(), r=findOne_("Monthly_Topic","ID_Topic",id);
+  require_(r&&String(r.ID_Batch||"").trim(),"NOT_FOUND","Learning topic tidak ditemukan.");
+  deleteById_("Monthly_Topic","ID_Topic",id);
+  audit_(ctx,"DELETE_LEARNING_TOPIC","Monthly_Topic",id,String(r.ID_Batch)+" | Month "+r.Month_No,"SUCCESS");
+  return {deleted:true};
 }
 
 function certificatePlaceholderMap_(student,enrollment,batch,program,eligibility,no,verification) {
   var map={No_Sertifikat:no,Nama_Lengkap:student.Nama_Lengkap,Program:program&&program.Nama_Program,Level:batch.Level,ID_Siswa:student.ID_Siswa,Nama_Batch:batch.Nama_Batch,ID_Batch:batch.ID_Batch,Tanggal_Mulai:formatIndonesianLongDate_(enrollment.Tanggal_Mulai),Tanggal_Selesai:formatIndonesianLongDate_(enrollment.Tanggal_Selesai),
     Rata_Rata_Akhir:eligibility.average?String(Math.round(eligibility.average*100)/100):"0",Predikat:predicateFromAverage_(eligibility.average),Tanggal_Diterbitkan:formatIndonesianLongDate_(new Date()),Kode_Verifikasi:verification};
   var rows=eligibility.reports||[];
-  var syllabus=findMany_("Batch_Syllabus","ID_Batch",batch.ID_Batch), monthly=monthlyTopicsForEnrollment_(enrollment);
+  var syllabus=findMany_("Batch_Syllabus","ID_Batch",batch.ID_Batch), monthlyInfo=monthlyTopicRows_(enrollment), monthly=monthlyInfo.topics;
   var pkgRow=findOne_("Data_Package","ID_Package",enrollment&&enrollment.ID_Package);
   map.Learning_Package=pkgRow?pkgRow.Nama_Paket:"";
   for(var m=1;m<=Number(batch.Durasi_Bulan||1);m++){
@@ -68,6 +131,7 @@ function certificatePlaceholderMap_(student,enrollment,batch,program,eligibility
     var topics=monthly[m]||syllabus.filter(function(x){return Number(x.Month_No)===m;}).sort(function(a,b){return Number(a.Urutan)-Number(b.Urutan);}).map(function(x){return x.Topik;}).filter(Boolean).join(", ");
     var rep=rows.filter(function(x){return Number(x.Month_No)===m;})[0];
     map["Topik_Bulan_"+m]=topics;
+    map["Nama_Topik_Bulan_"+m]=monthlyInfo.names[m]||("Topik Bulan "+m);
     map["Rata_Rata_Bulan_"+m]=rep?String(rep.Average):"";
     map["Rata-rata_Bulan_"+m]=rep?String(rep.Average):"";
   }

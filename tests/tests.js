@@ -292,6 +292,85 @@ const F = () => build(dir ? { dir } : {});
   check('T13l', 'Certificate eligibility still enforces minimum attendance and score', !el.eligible && el.reasons.some(r => /Attendance/.test(r)), el.reasons.join(' | '));
 }
 
+// ---------- T14: V44 (learning topic per batch, nilai sertifikat = nilai progress, deadline assignment, konten assessment) ----------
+{
+  const getEnr = (f, id) => f.R('findOne_("Data_Enrollment","ID_Enrollment","' + id + '")');
+  const T = (f, b, m, name, topic, extra) => f.call('adminSaveLearningTopic_', f.tok.owner, Object.assign({ batch_id: b, month: m, name, topic }, extra || {}));
+
+  // T14a-d: Learning topic per batch
+  let f = F();
+  const t1 = T(f, 'BAT-A', 1, 'Topik Bulan 1', 'Talking about self');
+  let list = f.call('adminLearningTopics_', f.tok.owner, { batch_id: 'BAT-A' });
+  check('T14a', 'Learning topic per batch tersimpan; next_month menunjuk bulan kosong berikutnya', list.topics.length === 1 && list.topics[0].name === 'Topik Bulan 1' && list.next_month === 2, JSON.stringify({ n: list.topics.length, next: list.next_month }));
+  T(f, 'BAT-A', 2, '', 'Daily routines');
+  list = f.call('adminLearningTopics_', f.tok.owner, { batch_id: 'BAT-A' });
+  check('T14b', 'Topik bulan ke-2 ditambahkan pada batch yang sama; nama default "Topik Bulan 2"', list.topics.length === 2 && list.topics[1].name === 'Topik Bulan 2' && list.next_month === 3, JSON.stringify(list.topics.map(x => x.name)));
+  const rowsA = f.call('monthlyTopicRows_', getEnr(f, 'ENR1')), rowsB = f.call('monthlyTopicRows_', getEnr(f, 'ENR2'));
+  check('T14c', 'Topik batch A masuk ke data sertifikat siswa batch A, tidak bocor ke batch B', rowsA.topics[1] === 'Talking about self' && rowsA.topics[2] === 'Daily routines' && rowsA.names[1] === 'Topik Bulan 1' && !rowsB.topics[1], JSON.stringify({ a: rowsA.topics, b: rowsB.topics }));
+  const bad = f.try('adminSaveLearningTopic_', f.tok.owner, { batch_id: 'BAT-A', month: 4, name: 'x', topic: 'y' });
+  const bad2 = f.try('adminSaveLearningTopic_', f.tok.owner, { batch_id: 'BAT-A', month: 1, name: 'x', topic: '' });
+  check('T14d', 'Bulan di luar durasi batch dan topik kosong ditolak', !bad.ok && !bad2.ok, (bad.msg || '') + ' | ' + (bad2.msg || ''));
+  T(f, 'BAT-A', 2, 'Topik Bulan 2', 'Daily routines and habits', { id: list.topics[1].id });
+  list = f.call('adminLearningTopics_', f.tok.owner, { batch_id: 'BAT-A' });
+  f.call('adminDeleteLearningTopic_', f.tok.owner, { id: t1.id });
+  const afterDel = f.call('adminLearningTopics_', f.tok.owner, { batch_id: 'BAT-A' });
+  check('T14e', 'Edit mengubah baris yang sama (tanpa duplikat) dan Delete menghapusnya', list.topics.length === 2 && list.topics[1].topic === 'Daily routines and habits' && afterDel.topics.length === 1, JSON.stringify({ before: list.topics.length, after: afterDel.topics.length }));
+  // fallback baris lama per Learning Package tetap jalan untuk bulan yang belum diisi per batch
+  f.mk('Monthly_Topic', { ID_Topic: 'OLD1', ID_Package: 'PKG1', Learning_Package: 'Speaking 8', Month_No: 1, Urutan: 1, Topic: 'Package topic M1', Status: 'ACTIVE' });
+  const fb = f.call('monthlyTopicRows_', getEnr(f, 'ENR1')), fbB = f.call('monthlyTopicRows_', getEnr(f, 'ENR2'));
+  check('T14f', 'Bulan tanpa topik batch memakai topik paket lama; bulan dengan topik batch tidak tertimpa', fb.topics[1] === 'Package topic M1' && fb.topics[2] === 'Daily routines and habits' && fbB.topics[1] === 'Package topic M1', JSON.stringify(fb.topics));
+
+  // T14g: nilai akhir sertifikat = nilai progress siswa
+  f = F();
+  const rep = (m, v) => f.call('adminSaveReport_', f.tok.owner, { enrollment_id: 'ENR1', month: m, listening: v, speaking: v, reading: v, writing: v, grammar: v });
+  rep(1, 80); rep(2, 90); rep(2, 90);
+  f.mk('Data_Report', { ID_Report: 'REP-DUP', ID_Enrollment: 'ENR1', Month_No: 2, Average: 10 });  // duplikat bulan 2 + bulan di luar durasi
+  f.mk('Data_Report', { ID_Report: 'REP-OUT', ID_Enrollment: 'ENR1', Month_No: 9, Average: 10 });
+  const prog = f.call('studentProgressOverview_', f.tok.s1), el = f.call('certificateEligibility_', getEnr(f, 'ENR1'));
+  check('T14g', 'Nilai akhir sertifikat sama dengan overall_average di panel Progress siswa (85)', prog.overall_average === 85 && el.average === prog.overall_average, JSON.stringify({ progress: prog.overall_average, certificate: el.average }));
+
+  // T14h-i: deadline assignment
+  f = F();
+  const a1 = f.call('adminSaveBatchAssignment_', f.tok.owner, { batch_id: 'BAT-A', month: 1, title: 'PR 1', description: 'Tulis 5 kalimat tentang dirimu.', status: 'ACTIVE', deadline: '2026-12-20' });
+  const getA = () => f.call('adminBatchAssignments_', f.tok.owner, { batch_id: 'BAT-A' }).find(x => x.title === 'PR 1');
+  const d1 = getA().deadline;
+  f.call('adminSaveBatchAssignment_', f.tok.owner, { batch_assignment_id: a1.batch_assignment_id, batch_id: 'BAT-A', month: 1, title: 'PR 1', description: 'Tulis 5 kalimat tentang dirimu.', status: 'ACTIVE' });
+  const d2 = getA().deadline;
+  f.call('adminSaveBatchAssignment_', f.tok.owner, { batch_assignment_id: a1.batch_assignment_id, batch_id: 'BAT-A', month: 1, title: 'PR 1', description: 'Tulis 5 kalimat tentang dirimu.', status: 'ACTIVE', deadline: '' });
+  const d3 = getA().deadline;
+  const badDl = f.try('adminSaveBatchAssignment_', f.tok.owner, { batch_id: 'BAT-A', month: 1, title: 'PR 2', status: 'ACTIVE', deadline: '20-12-2026' });
+  check('T14h', 'Deadline assignment tersimpan, dipertahankan bila tidak dikirim, dan bisa dikosongkan; format salah ditolak', d1 === '2026-12-20' && d2 === '2026-12-20' && !d3 && !badDl.ok, JSON.stringify({ d1, d2, d3, bad: badDl.msg }));
+  f.call('adminSaveBatchAssignment_', f.tok.owner, { batch_assignment_id: a1.batch_assignment_id, batch_id: 'BAT-A', month: 1, title: 'PR 1', description: 'Tulis 5 kalimat tentang dirimu.', status: 'ACTIVE', deadline: '2026-01-05' });
+  const sa = f.call('studentAssignments_', getEnr(f, 'ENR1'));
+  const mine = (sa.assignments || sa).find(x => x.title === 'PR 1');
+  check('T14i', 'Siswa menerima deskripsi tugas dan data deadline (untuk tampilan Open assignment)', mine && /5 kalimat/.test(mine.description) && mine.deadline === '2026-01-05' && mine.overdue === true, JSON.stringify(mine && { d: mine.description, dl: mine.deadline, o: mine.overdue }));
+
+  // T14j-m: assessment builder (konten, pilihan, validasi, hapus soal)
+  f = F();
+  const asm = f.call('adminSaveAssessment_', f.tok.owner, { title: 'Listening 1', type: 'TEST', batch_id: 'BAT-A', duration_minutes: 10, max_attempts: 1, status: 'PUBLISHED', show_score: true, description: 'Dengarkan lalu jawab.',
+    contents: [{ type: 'TEXT', title: 'Bacaan', text: 'Hello, my name is Siti.' }, { type: 'AUDIO', title: 'Rekaman', url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing' }, { type: 'IMAGE', url: 'https://example.com/a.png' }] });
+  let rows = f.call('adminAssessments_', f.tok.owner, {}), row = rows.find(x => x.id === asm.id);
+  check('T14j', 'Assessment menyimpan konten teks/audio/gambar; tautan Drive diubah jadi file_id dan src', row.contents.length === 3 && row.contents[0].text.startsWith('Hello') && row.contents[1].file_id === '1AbCdEfGhIjKlMnOp' && /uc\?export=download/.test(row.contents[1].src) && row.contents[2].src === 'https://example.com/a.png', JSON.stringify(row.contents.map(c => c.type + ':' + (c.file_id || c.url || 'text'))));
+  f.call('adminSaveAssessment_', f.tok.owner, { id: asm.id, title: 'Listening 1 (rev)', type: 'TEST', batch_id: 'BAT-A', duration_minutes: 10, max_attempts: 1, status: 'PUBLISHED', description: 'Dengarkan lalu jawab.' });
+  row = f.call('adminAssessments_', f.tok.owner, {}).find(x => x.id === asm.id);
+  const badBlock = f.try('adminSaveAssessment_', f.tok.owner, { id: asm.id, title: 'x', type: 'TEST', contents: [{ type: 'VIDEO', url: 'https://x.com/v' }] });
+  check('T14k', 'Konten lama dipertahankan saat edit tanpa kirim konten; jenis konten tidak valid ditolak', row.contents.length === 3 && !badBlock.ok, badBlock.msg || '');
+  const q = f.call('adminSaveAssessmentQuestion_', f.tok.owner, { assessment_id: asm.id, question_type: 'MCQ', prompt: 'Siapa nama dia?', options_json: '[{"id":"A","label":"Siti"},{"id":"B","label":"Budi"}]', correct_answer_json: '"A"', points: 1 });
+  const badQ = f.try('adminSaveAssessmentQuestion_', f.tok.owner, { assessment_id: asm.id, question_type: 'MCQ', prompt: 'x', options_json: '[{"id":"A","label":"Siti"},{"id":"B","label":"Budi"}]', correct_answer_json: '"Z"' });
+  const badTf = f.try('adminSaveAssessmentQuestion_', f.tok.owner, { assessment_id: asm.id, question_type: 'TRUE_FALSE', prompt: 'x', options_json: '[]', correct_answer_json: '"MAYBE"' });
+  f.call('adminSaveAssessmentQuestion_', f.tok.owner, { assessment_id: asm.id, question_type: 'MATCHING', prompt: 'Jodohkan', options_json: '[{"id":"1","label":"Dog","choices":["Anjing","Kucing"]},{"id":"2","label":"Cat","choices":["Anjing","Kucing"]}]', correct_answer_json: '{"1":"Anjing","2":"Kucing"}', points: 2 });
+  const qs = f.call('adminAssessmentQuestions_', f.tok.owner, { assessment_id: asm.id });
+  check('T14l', 'Jawaban benar harus salah satu opsi; daftar soal admin membawa map_id untuk edit/hapus', !badQ.ok && !badTf.ok && qs.length === 2 && qs.every(x => x.map_id), JSON.stringify({ badQ: badQ.msg, badTf: badTf.msg, maps: qs.map(x => x.map_id) }));
+  const st = f.call('studentAssessmentStart_', f.tok.s1, { assessment_id: asm.id });
+  const sm = st.questions.find(x => x.type === 'MATCHING');
+  f.call('studentAssessmentSaveAnswer_', f.tok.s1, { attempt_id: st.attempt_id, question_id: sm.id, answer: { '1': 'anjing', '2': 'Kucing' } });
+  f.call('studentAssessmentSaveAnswer_', f.tok.s1, { attempt_id: st.attempt_id, question_id: st.questions.find(x => x.type === 'MCQ').id, answer: 'A' });
+  const sub = f.call('studentAssessmentSubmit_', f.tok.s1, { attempt_id: st.attempt_id });
+  check('T14m', 'Siswa menerima konten + instruksi, soal menjodohkan terkoreksi otomatis (nilai 100)', st.assessment.contents.length === 3 && st.assessment.description === 'Dengarkan lalu jawab.' && !('correct_answer' in sm) && sub.score === 100 && sub.status === 'GRADED', JSON.stringify(sub).slice(0, 160));
+  f.call('adminRemoveAssessmentQuestion_', f.tok.owner, { map_id: qs[0].map_id });
+  check('T14n', 'Hapus soal mengurangi jumlah soal assessment', f.call('adminAssessmentQuestions_', f.tok.owner, { assessment_id: asm.id }).length === 1, '');
+}
+
 const failed = results.filter(r => !r.pass);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 require('fs').writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 2));

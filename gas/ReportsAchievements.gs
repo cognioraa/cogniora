@@ -85,6 +85,26 @@ function achievementMonth_(sa,a,schedules) {
 }
 
 // Rekap Progress student: nilai per bulan + achievement per bulan + progres pertemuan.
+// V44: SATU sumber nilai akhir. Nilai di panel Progress siswa dan nilai akhir di sertifikat memakai fungsi yang sama:
+// rata-rata nilai bulanan (Data_Report.Average) untuk bulan 1..Durasi_Bulan batch; hanya bulan yang sudah punya nilai yang dihitung.
+function progressMonthlyReports_(e,reports) {
+  var batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch), max=batch?Math.max(1,Number(batch.Durasi_Bulan||1)):1;
+  reports=reports||findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment);
+  var out=[];
+  for(var m=1;m<=max;m++){
+    var r=reports.filter(function(x){return Number(x.Month_No)===m;})[0];
+    if(r) out.push(r);
+  }
+  return out;
+}
+
+function progressOverallAverage_(e,reports) {
+  var rows=progressMonthlyReports_(e,reports);
+  if(!rows.length) return null;
+  var sum=rows.reduce(function(a,r){return a+Number(r.Average||0);},0);
+  return Math.round(sum/rows.length*100)/100;
+}
+
 function studentProgressOverview_(token) {
   var ctx=getAuthContext_(token,"STUDENT"), e=getSelectedStudentEnrollment_(token,ctx.userId);
   require_(e,"NOT_FOUND","No enrollment found.");
@@ -111,7 +131,7 @@ function studentProgressOverview_(token) {
   return {
     learning:active?learningProgress_(e):{completed:0,total:0,percentage:0},
     meetings:{done:totalDone,total:per>0?per*max:0,per_month:per},
-    overall_average:n?Math.round(sum/n*100)/100:null,
+    overall_average:progressOverallAverage_(e,reports),
     achievements_total:achs.length,
     current_month:Number(e.Current_Month||1),
     months:months

@@ -8,7 +8,7 @@ var COGNIORA_SCHEMA = {
   Data_Siswa: ["ID_Siswa","Nama_Lengkap","Email","Nomor_WA","Password_Hash","Password_Salt","Must_Change_Password","Foto_File_ID","Student_Folder_ID","Status_Akun","Welcome_Email_Status","Welcome_Email_Sent_At","Last_Login","Created_At","Updated_At"],
   Data_Enrollment: ["ID_Enrollment","ID_Siswa","ID_Batch","ID_Package","Tanggal_Mulai","Tanggal_Selesai","Harga_Disepakati_Per_Bulan","Status","Current_Month","Current_Meeting","Completion_Status","Created_At","Updated_At"],
   // V40: topik bulanan per Learning Package (diisi manual; dipakai saat generate certificate).
-  Monthly_Topic: ["ID_Topic","ID_Package","Learning_Package","Month_No","Urutan","Topic","Status"],
+  Monthly_Topic: ["ID_Topic","ID_Package","Learning_Package","Month_No","Urutan","Topic","Status","ID_Batch","Topic_Name","Created_At","Updated_At"],
   Data_Syllabus: ["ID_Syllabus","ID_Program","Month_No","Urutan","Topik","Learning_Objective","Description","Status"],
   Batch_Syllabus: ["ID_Batch_Syllabus","ID_Batch","ID_Syllabus","Month_No","Urutan","Topik","Learning_Objective","Description","Is_Customized","Status"],
   Data_Material: ["ID_Material","Judul","Tipe","Deskripsi","ID_Syllabus","YouTube_Video_ID","Drive_File_ID","External_URL","Status","Created_At","Updated_At","Created_By","Unlock_Month_No"],
@@ -42,7 +42,7 @@ var COGNIORA_SCHEMA = {
   Package_Credit_Ledger: ["ID_Ledger","ID_Enrollment","ID_Package","ID_Schedule","Source_Key","Transaction_Type","Credit_Change","Balance_After","Note","Created_By","Created_At"],
   Data_Schedule_History: ["ID_History","ID_Schedule","Old_Date","Old_Start","Old_End","New_Date","New_Start","New_End","Reason","Changed_By","Changed_At"],
   Data_Lesson_Report: ["ID_Lesson_Report","ID_Schedule","ID_Batch","ID_Enrollment","Tutor_ID","Topic","Learning_Objective","Activities","Vocabulary","Competency","Student_Performance","Challenges","Follow_Up","Created_At","Updated_At"],
-  Data_Assessment: ["ID_Assessment","Title","Description","Assessment_Type","Batch_ID","Program_ID","Level_ID","Start_At","End_At","Duration_Minutes","Max_Attempts","Randomize_Questions","Randomize_Options","Show_Score","Status","Created_By","Created_At","Updated_At"],
+  Data_Assessment: ["ID_Assessment","Title","Description","Assessment_Type","Batch_ID","Program_ID","Level_ID","Start_At","End_At","Duration_Minutes","Max_Attempts","Randomize_Questions","Randomize_Options","Show_Score","Status","Created_By","Created_At","Updated_At","Content_JSON"],
   Data_Question_Bank: ["ID_Question","Question_Type","Prompt","Media_Type","Media_URL","Options_JSON","Correct_Answer_JSON","Points","Explanation","Program_ID","Level_ID","Status","Created_By","Created_At","Updated_At"],
   Assessment_Question_Map: ["ID_Map","ID_Assessment","ID_Question","Order_No","Points_Override"],
   Assessment_Attempts: ["ID_Attempt","ID_Assessment","ID_Enrollment","ID_Siswa","Attempt_No","Started_At","Deadline_At","Submitted_At","Status","Score","Max_Score","Question_Order_JSON","Graded_At","Graded_By"],

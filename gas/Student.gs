@@ -139,7 +139,7 @@ function studentAssignments_(e,filters) {
     if(st==="INACTIVE"||st==="PLANNED") return; // PLANNED: belum dibuka untuk student
     var unlocked=Number(ba.Unlock_After_Meeting_No||0)<=doneMeeting && (!ba.Unlock_Date || String(ba.Unlock_Date)<=today);
     if(!unlocked && e.Status!=="COMPLETED") return;
-    out.push({id:sa.ID_Student_Assignment,assignment_id:a.ID_Assignment,batch_assignment_id:ba.ID_Batch_Assignment,title:a.Judul,description:a.Deskripsi,month:Number(a.Month_No||1),deadline:toClientDate_(a.Due_Date),required:bool_(a.Required),status:sa.Status,assignment_status:st,expired:st==="EXPIRED",score:sa.Score===""?null:Number(sa.Score),feedback:sa.Feedback||"",revision_count:Number(sa.Revision_Count||0),unlocked:unlocked,has_file:!!filesBySa[sa.ID_Student_Assignment]});
+    out.push({id:sa.ID_Student_Assignment,assignment_id:a.ID_Assignment,batch_assignment_id:ba.ID_Batch_Assignment,title:a.Judul,description:a.Deskripsi,month:Number(a.Month_No||1),deadline:toClientDate_(a.Due_Date),overdue:!!(toClientDate_(a.Due_Date)&&toClientDate_(a.Due_Date)<today),required:bool_(a.Required),status:sa.Status,assignment_status:st,expired:st==="EXPIRED",score:sa.Score===""?null:Number(sa.Score),feedback:sa.Feedback||"",revision_count:Number(sa.Revision_Count||0),unlocked:unlocked,has_file:!!filesBySa[sa.ID_Student_Assignment]});
   });
   out.sort(function(a,b){return Number(a.month)-Number(b.month)||a.title.localeCompare(b.title);});
   if(filters&&filters.limit) out=out.slice(0,Number(filters.limit));

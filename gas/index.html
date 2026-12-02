@@ -1807,6 +1807,10 @@ tr.row-processing{background:#fff8e6!important;outline:2px solid #f3d27a;outline
 </style>
 
 
+<style id="v44-style">
+.asg-detail{display:flex;flex-direction:column;gap:6px}.asg-title{margin:0 0 4px;font-size:20px}.asg-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.asg-label{margin:14px 0 6px;font-size:13px;color:#586176;text-transform:uppercase;letter-spacing:.04em}.asg-desc{white-space:pre-wrap;word-break:break-word;line-height:1.6;background:#f7f8fc;border:1px solid #e7eaf1;border-radius:12px;padding:12px 14px;font-size:14px}.asg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.asg-overdue{color:#c0392b}
+.v44-blk{border:1px solid #e1e5ee;border-radius:12px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px;background:#fafbfe}.v44-blk-head{display:flex;justify-content:space-between;align-items:center}.v44-upl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.v44-prev audio{width:100%}.v44-img{max-width:100%;max-height:360px;border-radius:10px;display:block}.v44-addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.v44-opt{display:flex;gap:8px;align-items:center;margin:6px 0}.v44-opt .input{flex:1}.v44-letter{font-weight:700;width:20px;text-align:center}.v44-help{font-size:12px;color:#586176;margin-bottom:6px}.v44-text{white-space:pre-wrap;word-break:break-word;line-height:1.65}.v44-student-content{margin:12px 0}.v44-student-blk{margin:10px 0}.v44-instr{margin-bottom:10px;padding:10px 12px;background:#f1f5ff;border-radius:10px}.v44-match{display:flex;gap:10px;align-items:center;justify-content:space-between}.v44-match select{max-width:55%}
+</style>
 </head>
 <body>
   <div id="landing" class="landing">
@@ -3747,16 +3751,16 @@ App.openBatchForm = function(row=null){
       const [a,b,s]=await Promise.all([this.call('admin.batchAssignments',{},this.adminToken,{bypassCache:true}),this.call('admin.batches',{},this.adminToken),this.call('admin.assignment.submissions',{},this.adminToken)]);
       if(!a.success)throw new Error(this.friendlyError(a));
       this.adminData.batches=b.success?b.data||[]:[];this.adminData.batchAssignments=a.data||[];this.adminData.submissions=s.success?s.data||[]:[];
-      document.getElementById('admin-view-assignments').innerHTML=`<div class="admin-panel"><div class="admin-panel-head"><div><h2>Assignments</h2><p>Satu form untuk menambah assignment ke batch. Ubah status ACTIVE / PLANNED / EXPIRED langsung dari tabel.</p></div><div class="admin-actions"><select class="input" id="asgBatchFilter" style="min-width:170px">${batchOptions('',true)}</select><button class="btn btn-primary" onclick="App.openBatchAssignmentForm()">Add Assignment</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Assignment</th><th>Batch</th><th>Month</th><th>Unlock</th><th>Required</th><th>Status</th><th>Action</th></tr></thead><tbody id="asgRows"></tbody></table></div></div><div class="admin-panel" style="margin-top:16px"><div class="admin-panel-head"><div><h2>Review Queue</h2><p>Submission yang berstatus SUBMITTED perlu direview.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Assignment</th><th>Attempt</th><th>Action</th></tr></thead><tbody>${this.adminData.submissions.filter(x=>x.assignment_status==='SUBMITTED').map(x=>`<tr><td>${esc(x.student_name||'-')}</td><td>${esc(x.assignment_title||'-')}</td><td>${x.attempt}</td><td><button class="btn btn-light" onclick='App.openSubmissionReview(${JSON.stringify(x)})'>Review</button></td></tr>`).join('')||'<tr><td colspan="4"><div class="admin-empty">No pending submissions.</div></td></tr>'}</tbody></table></div></div>`;
+      document.getElementById('admin-view-assignments').innerHTML=`<div class="admin-panel"><div class="admin-panel-head"><div><h2>Assignments</h2><p>Satu form untuk menambah assignment ke batch. Ubah status ACTIVE / PLANNED / EXPIRED langsung dari tabel.</p></div><div class="admin-actions"><select class="input" id="asgBatchFilter" style="min-width:170px">${batchOptions('',true)}</select><button class="btn btn-primary" onclick="App.openBatchAssignmentForm()">Add Assignment</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Assignment</th><th>Batch</th><th>Month</th><th>Unlock</th><th>Deadline</th><th>Required</th><th>Status</th><th>Action</th></tr></thead><tbody id="asgRows"></tbody></table></div></div><div class="admin-panel" style="margin-top:16px"><div class="admin-panel-head"><div><h2>Review Queue</h2><p>Submission yang berstatus SUBMITTED perlu direview.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Assignment</th><th>Attempt</th><th>Action</th></tr></thead><tbody>${this.adminData.submissions.filter(x=>x.assignment_status==='SUBMITTED').map(x=>`<tr><td>${esc(x.student_name||'-')}</td><td>${esc(x.assignment_title||'-')}</td><td>${x.attempt}</td><td><button class="btn btn-light" onclick='App.openSubmissionReview(${JSON.stringify(x)})'>Review</button></td></tr>`).join('')||'<tr><td colspan="4"><div class="admin-empty">No pending submissions.</div></td></tr>'}</tbody></table></div></div>`;
       const draw=()=>{const f=document.getElementById('asgBatchFilter').value;const rows=this.adminData.batchAssignments.map((x,i)=>({x,i})).filter(o=>!f||o.x.batch_id===f);
-        document.getElementById('asgRows').innerHTML=rows.map(({x,i})=>`<tr><td><strong>${esc(x.title)}</strong><div class="muted wrap-cell">${esc((x.description||'').slice(0,80))}</div></td><td>${esc(x.batch_name||'-')}</td><td>${x.unassigned?'-':x.month}</td><td class="wrap-cell">${x.unassigned?'-':fmtUnlock(x)}</td><td>${x.required?'Ya':'Tidak'}</td><td>${x.unassigned?'<span class="status-pill">BELUM DI-ASSIGN</span>':`<select class="input review-status-select" onchange="App.setBatchAssignmentStatus(${i},this.value)">${['ACTIVE','PLANNED','EXPIRED'].map(s=>`<option ${x.status===s?'selected':''}>${s}</option>`).join('')}</select>`}</td><td><button class="btn btn-light" onclick="App.openBatchAssignmentForm(${i})">Edit</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="admin-empty">Belum ada assignment.</div></td></tr>';};
+        document.getElementById('asgRows').innerHTML=rows.map(({x,i})=>`<tr><td><strong>${esc(x.title)}</strong><div class="muted wrap-cell">${esc((x.description||'').slice(0,80))}</div></td><td>${esc(x.batch_name||'-')}</td><td>${x.unassigned?'-':x.month}</td><td class="wrap-cell">${x.unassigned?'-':fmtUnlock(x)}</td><td>${x.deadline?esc(x.deadline):'-'}</td><td>${x.required?'Ya':'Tidak'}</td><td>${x.unassigned?'<span class="status-pill">BELUM DI-ASSIGN</span>':`<select class="input review-status-select" onchange="App.setBatchAssignmentStatus(${i},this.value)">${['ACTIVE','PLANNED','EXPIRED'].map(s=>`<option ${x.status===s?'selected':''}>${s}</option>`).join('')}</select>`}</td><td><button class="btn btn-light" onclick="App.openBatchAssignmentForm(${i})">Edit</button></td></tr>`).join('')||'<tr><td colspan="8"><div class="admin-empty">Belum ada assignment.</div></td></tr>';};
       document.getElementById('asgBatchFilter').addEventListener('change',draw);draw();
     }catch(e){this.showAdminError('admin-view-assignments',e)}
   };
   App.openBatchAssignmentForm=function(i){
     const row=(i===undefined||i===null)?null:this.adminData.batchAssignments[i];
     this.modalLocked=false;this.modalTitle(row?'Edit Assignment':'Add Assignment');
-    this.modalBody(`<form id="batchAssignmentForm"><div class="two-grid"><div class="form-group"><label>Batch</label><select class="input" name="batch_id" id="baBatch" required>${batchOptions(row?.batch_id||'')}</select></div><div class="form-group"><label>Month</label><input class="input" type="number" min="1" name="month" value="${row?row.month:1}" required></div></div><div class="muted" id="baHint" style="margin:6px 0 12px;font-size:12px"></div><div class="two-grid"><div class="form-group"><label>Unlock after meeting (urutan dalam batch, 0 = langsung)</label><input class="input" type="number" min="0" name="unlock_after_meeting" value="${row?row.unlock_after_meeting||0:0}"></div><div class="form-group"><label>Unlock date</label><input class="input" type="date" name="unlock_date" value="${attr(row?.unlock_date||'')}"></div></div><div class="two-grid"><div class="form-group"><label>Status</label><select class="input" name="status">${['ACTIVE','PLANNED','EXPIRED'].map(s=>`<option ${(row?.status&&row.status!=='UNASSIGNED'?row.status:'ACTIVE')===s?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-group" style="align-self:end"><label class="invoice-check"><input type="checkbox" name="required" ${row?.required?'checked':''}> Required</label></div></div><div class="form-group"><label>Title</label><input class="input" name="title" required value="${attr(row?.title||'')}"></div><div class="form-group"><label>Description</label><textarea class="input" name="description" rows="4">${esc(row?.description||'')}</textarea></div><button class="btn btn-primary" type="submit" id="saveBaBtn">${row?'Save Changes':'Save Assignment'}</button></form>`);
+    this.modalBody(`<form id="batchAssignmentForm"><div class="two-grid"><div class="form-group"><label>Batch</label><select class="input" name="batch_id" id="baBatch" required>${batchOptions(row?.batch_id||'')}</select></div><div class="form-group"><label>Month</label><input class="input" type="number" min="1" name="month" value="${row?row.month:1}" required></div></div><div class="muted" id="baHint" style="margin:6px 0 12px;font-size:12px"></div><div class="two-grid"><div class="form-group"><label>Unlock after meeting (urutan dalam batch, 0 = langsung)</label><input class="input" type="number" min="0" name="unlock_after_meeting" value="${row?row.unlock_after_meeting||0:0}"></div><div class="form-group"><label>Unlock date</label><input class="input" type="date" name="unlock_date" value="${attr(row?.unlock_date||'')}"></div></div><div class="form-group"><label>Deadline (batas pengumpulan)</label><input class="input" type="date" name="deadline" value="${attr(row?.deadline||'')}"><div class="muted" style="font-size:12px;margin-top:4px">Kosongkan bila assignment tidak memiliki deadline.</div></div><div class="two-grid"><div class="form-group"><label>Status</label><select class="input" name="status">${['ACTIVE','PLANNED','EXPIRED'].map(s=>`<option ${(row?.status&&row.status!=='UNASSIGNED'?row.status:'ACTIVE')===s?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-group" style="align-self:end"><label class="invoice-check"><input type="checkbox" name="required" ${row?.required?'checked':''}> Required</label></div></div><div class="form-group"><label>Title</label><input class="input" name="title" required value="${attr(row?.title||'')}"></div><div class="form-group"><label>Description</label><textarea class="input" name="description" rows="4">${esc(row?.description||'')}</textarea></div><button class="btn btn-primary" type="submit" id="saveBaBtn">${row?'Save Changes':'Save Assignment'}</button></form>`);
     this.openModal();
     const f=document.getElementById('batchAssignmentForm'),hint=()=>{document.getElementById('baHint').textContent=meetingHint(document.getElementById('baBatch').value);};
     document.getElementById('baBatch').addEventListener('change',hint);hint();
@@ -4098,7 +4102,19 @@ App.openBatchForm = function(row=null){
   App.assignmentCard=function(x){
     const cls=x.status==='ACCEPTED'?'success':x.status==='NEED_REVISION'?'danger':x.status==='SUBMITTED'?'warn':'';
     const canSubmit=(x.status==='NOT_SUBMITTED'||x.status==='NEED_REVISION');
-    return `<div class="task-item"><div class="item-row"><div><div class="item-title">${esc(x.title)}</div><div class="muted">Month ${x.month} • ${x.deadline?'Due '+esc(x.deadline):'No deadline'}</div></div><div class="item-meta"><span class="tag ${cls}">${esc(String(x.status||'').replace(/_/g,' '))}</span>${x.has_file?`<button class="btn btn-light" onclick="App.viewAssignmentFile('${attr(x.id)}')"><i class="bi bi-box-arrow-up-right"></i> View</button>`:''}${canSubmit?`<button class="btn btn-soft" onclick="App.openAssignment('${attr(x.id)}')">${x.status==='NEED_REVISION'?'Resubmit':'Submit'}</button>`:''}</div></div>${x.feedback?`<div class="muted" style="margin-top:8px"><strong>Feedback:</strong> ${esc(x.feedback)}</div>`:''}</div>`;
+    // V44: kartu hanya berisi ringkasan + tombol Open. Deskripsi tugas dan tombol Submit ada di dalam tampilan Open.
+    return `<div class="task-item"><div class="item-row"><div><div class="item-title">${esc(x.title)}</div><div class="muted">Month ${x.month} • ${x.deadline?'Due '+esc(x.deadline):'No deadline'}${x.overdue&&canSubmit?' • <strong class="asg-overdue">Lewat deadline</strong>':''}</div></div><div class="item-meta"><span class="tag ${cls}">${esc(String(x.status||'').replace(/_/g,' '))}</span>${x.has_file?`<button class="btn btn-light" onclick="App.viewAssignmentFile('${attr(x.id)}')"><i class="bi bi-box-arrow-up-right"></i> View</button>`:''}<button class="btn btn-soft" onclick="App.openAssignmentDetail('${attr(x.id)}')"><i class="bi bi-folder2-open"></i> Open</button></div></div>${x.feedback?`<div class="muted" style="margin-top:8px"><strong>Feedback:</strong> ${esc(x.feedback)}</div>`:''}</div>`;
+  };
+  App.openAssignmentDetail=function(id){
+    const list=[...((this.data&&this.data.assignments)||[]),...(((this.dashboard||{}).recent_assignments)||[])];
+    const x=list.find(a=>String(a.id)===String(id));
+    if(!x){this.toast('Assignment tidak ditemukan. Muat ulang halaman.','error');return;}
+    const canSubmit=(x.status==='NOT_SUBMITTED'||x.status==='NEED_REVISION');
+    const cls=x.status==='ACCEPTED'?'success':x.status==='NEED_REVISION'?'danger':x.status==='SUBMITTED'?'warn':'';
+    const note=x.status==='SUBMITTED'?'Tugas sudah dikumpulkan dan menunggu pemeriksaan tutor.':x.status==='ACCEPTED'?'Tugas sudah diterima. Tidak perlu mengumpulkan lagi.':'';
+    this.modalLocked=false;this.modalTitle('Assignment');
+    this.modalBody(`<div class="asg-detail"><h2 class="asg-title">${esc(x.title)}</h2><div class="asg-meta"><span class="tag ${cls}">${esc(String(x.status||'').replace(/_/g,' '))}</span><span class="tag">Month ${esc(x.month)}</span><span class="tag">${x.deadline?'Deadline '+esc(x.deadline):'Tanpa deadline'}</span>${x.required?'<span class="tag">Required</span>':''}${x.overdue&&canSubmit?'<span class="tag danger">Lewat deadline</span>':''}</div><h4 class="asg-label">Deskripsi tugas</h4><div class="asg-desc">${x.description&&String(x.description).trim()?esc(x.description):'<span class="muted">Tutor belum menambahkan deskripsi untuk tugas ini.</span>'}</div>${x.feedback?`<h4 class="asg-label">Feedback tutor</h4><div class="asg-desc">${esc(x.feedback)}</div>`:''}${note?`<div class="muted" style="margin:12px 0">${esc(note)}</div>`:''}<div class="asg-actions">${x.has_file?`<button class="btn btn-light" onclick="App.viewAssignmentFile('${attr(x.id)}')"><i class="bi bi-box-arrow-up-right"></i> View file</button>`:''}${canSubmit?`<button class="btn btn-primary" onclick="App.openAssignment('${attr(x.id)}')"><i class="bi bi-upload"></i> ${x.status==='NEED_REVISION'?'Resubmit':'Submit'}</button>`:''}</div></div>`);
+    this.openModal();
   };
   App.viewAssignmentFile=function(id){return this.openDriveLink('student.assignment.link',{id},'Assignment');};
 
@@ -4253,18 +4269,18 @@ App.openBatchForm = function(row=null){
   function injectStructure(){
     const studentGroup=document.querySelector('#sidebar .nav-group');
     if(studentGroup&&!panel('view-programs')){
-      studentGroup.insertAdjacentHTML('beforeend',`<button class="side-link" data-route="#assessments"><i class="bi bi-ui-checks-grid"></i>Practice</button><button class="side-link" data-route="#skills"><i class="bi bi-graph-up-arrow"></i>Skills</button>`);
-      panel('view-profile')?.insertAdjacentHTML('afterend',`<section id="view-programs" class="view"></section><section id="view-assessments" class="view"></section><section id="view-skills" class="view"></section>`);
+      studentGroup.insertAdjacentHTML('beforeend',`<button class="side-link" data-route="#assessments"><i class="bi bi-ui-checks-grid"></i>Practice</button>`);
+      panel('view-profile')?.insertAdjacentHTML('afterend',`<section id="view-programs" class="view"></section><section id="view-assessments" class="view"></section>`);
     }
     const oldAdminGroup=document.querySelector('#adminSidebar .nav-group');
     if(oldAdminGroup&&!panel('admin-view-tutors')){
-      oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-owner-nav" data-owner-only><div class="nav-label">Business & Analytics</div><button class="side-link" data-admin-route="tutors"><i class="bi bi-person-video3"></i>Tutors</button><button class="side-link" data-admin-route="levels-v2"><i class="bi bi-layers"></i>Levels</button><button class="side-link" data-admin-route="package-credits"><i class="bi bi-ticket-perforated"></i>Package Credits</button><button class="side-link" data-admin-route="assessments-v2"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="skills-v2"><i class="bi bi-graph-up-arrow"></i>Skill Assessments</button><button class="side-link" data-admin-route="lesson-reports-v2"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="expenses-v2"><i class="bi bi-wallet"></i>Expenses</button><button class="side-link" data-admin-route="exports-v2"><i class="bi bi-file-earmark-arrow-down"></i>Report Center</button></div>
-      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="tutor-skills"><i class="bi bi-bar-chart"></i>Skill Progress</button></div>`);
+      oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-owner-nav" data-owner-only><div class="nav-label">Business & Analytics</div><button class="side-link" data-admin-route="tutors"><i class="bi bi-person-video3"></i>Tutors</button><button class="side-link" data-admin-route="package-credits"><i class="bi bi-ticket-perforated"></i>Package Credits</button><button class="side-link" data-admin-route="assessments-v2"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="lesson-reports-v2"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="expenses-v2"><i class="bi bi-wallet"></i>Expenses</button><button class="side-link" data-admin-route="exports-v2"><i class="bi bi-file-earmark-arrow-down"></i>Report Center</button></div>
+      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button></div>`);
       oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-account-nav"><button class="side-link" onclick="App.openAdminPasswordV2()"><i class="bi bi-key"></i>Change Password</button></div>`);
       const main=document.querySelector('#adminShell .admin-main');
       main?.insertAdjacentHTML('beforeend',[
-        'tutors','levels-v2','package-credits','assessments-v2','skills-v2','lesson-reports-v2','expenses-v2','exports-v2',
-        'tutor-dashboard','tutor-sessions','tutor-students','tutor-materials','tutor-assignments','tutor-assessments','tutor-review','tutor-reports','tutor-skills'
+        'tutors','package-credits','assessments-v2','lesson-reports-v2','expenses-v2','exports-v2',
+        'tutor-dashboard','tutor-sessions','tutor-students','tutor-materials','tutor-assignments','tutor-assessments','tutor-review','tutor-reports'
       ].map(x=>`<section id="admin-view-${x}" class="view"></section>`).join(''));
     }
   }
@@ -4298,16 +4314,6 @@ App.openBatchForm = function(row=null){
   };
   App.selectStudentProgramV2=async function(id){try{await call('student.enrollment.select',{enrollment_id:id});this.invalidateCache?.('student.dashboard');this.clearPanelReady?.();this.toast('Program belajar berhasil dipilih.','success');await this.loadStudentProgramsV2();await this.loadDashboard();}catch(e){this.toast(e.message,'error')}};
 
-  // Student: skills history for all six language competencies.
-  App.loadStudentSkillsV2=async function(){
-    const root=panel('view-skills');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat perkembangan kompetensi...</div>';
-    try{
-      const rows=await call('student.skills'),keys=['LISTENING','SPEAKING','READING','WRITING','GRAMMAR','VOCABULARY'];
-      const names={LISTENING:'Listening',SPEAKING:'Speaking',READING:'Reading',WRITING:'Writing',GRAMMAR:'Grammar',VOCABULARY:'Vocabulary'};
-      const latest={};rows.forEach(x=>{if(!latest[x.skill]||String(x.assessment_date)>=String(latest[x.skill].assessment_date))latest[x.skill]=x;});
-      root.innerHTML=sectionHead('MY DEVELOPMENT','Skill Progress','Lihat hasil asesmen dan kompetensi yang sedang dikembangkan.')+`<div class="cgv-skill-grid">${keys.map(k=>{const x=latest[k],pct=x?Math.round(Number(x.score)/Math.max(1,Number(x.max_score))*100):0;return `<article class="cgv-skill-card"><div class="cgv-skill-top"><span class="cgv-icon"><i class="bi ${({LISTENING:'bi-headphones',SPEAKING:'bi-mic',READING:'bi-book',WRITING:'bi-pencil-square',GRAMMAR:'bi-braces',VOCABULARY:'bi-journal-bookmark'})[k]}"></i></span><span class="cgv-pill ${x?'is-good':'is-muted'}">${x?esc(x.assessment_date):'No score yet'}</span></div><h3>${names[k]}</h3><div class="cgv-skill-score">${x?pct+'%':'—'}</div><div class="cgv-progress"><span style="width:${pct}%"></span></div><p>${esc(x&&x.feedback||'Tutor belum memasukkan hasil asesmen untuk kompetensi ini.')}</p></article>`}).join('')}</div>${rows.length?`<div class="cgv-card" style="margin-top:18px"><h3>Assessment history</h3>${table(['Tanggal','Kompetensi','Nilai','Feedback'],rows.slice().reverse().map(x=>`<tr><td>${esc(x.assessment_date)}</td><td>${esc(names[x.skill]||x.skill)}</td><td>${esc(x.score)}/${esc(x.max_score)}</td><td>${esc(x.feedback||'—')}</td></tr>`).join(''))}</div>`:''}`;
-    }catch(e){root.innerHTML=empty(e.message||'Gagal memuat skill progress.')}
-  };
 
   // Student: assessment catalogue and interactive player with server-side timed attempts and autosave.
   App.loadStudentAssessmentsV2=async function(){
@@ -4327,6 +4333,10 @@ App.openBatchForm = function(row=null){
       if(q.type==='ESSAY')return `<textarea class="input cgv-answer" data-qid="${attr(q.id)}" rows="5" placeholder="Tulis jawabanmu di sini...">${esc(saved||'')}</textarea>`;
       if(q.type==='SHORT_ANSWER')return `<input class="input cgv-answer" data-qid="${attr(q.id)}" value="${attr(saved||'')}" placeholder="Ketik jawaban singkat...">`;
       if(q.type==='MULTI_SELECT')return `<div class="cgv-answer-options">${(q.options||[]).map(o=>{const v=String(o.id!==undefined?o.id:o.value!==undefined?o.value:o.label!==undefined?o.label:o),label=o.label||o.text||v,checked=Array.isArray(saved)&&saved.map(String).includes(v);return `<label class="cgv-option"><input type="checkbox" class="cgv-answer cgv-multi" data-qid="${attr(q.id)}" value="${attr(v)}" ${checked?'checked':''}><span>${esc(label)}</span></label>`}).join('')}</div>`;
+      if(q.type==='MATCHING'&&(q.options||[]).length&&(q.options||[]).every(o=>o&&Array.isArray(o.choices))){
+        const sv=saved&&typeof saved==='object'?saved:{};const ch=[...new Set(q.options.flatMap(o=>o.choices))].sort((a,b)=>String(a).localeCompare(String(b)));
+        return `<div class="cgv-answer-options">${q.options.map(o=>`<label class="cgv-option v44-match"><span>${esc(o.label)}</span><select class="input cgv-answer cgv-match" data-qid="${attr(q.id)}" data-key="${attr(o.id)}"><option value="">Pilih pasangan...</option>${ch.map(c=>`<option value="${attr(c)}" ${String(sv[o.id]||'')===String(c)?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`).join('')}</div>`;
+      }
       if(q.type==='MATCHING')return `<textarea class="input cgv-answer" data-qid="${attr(q.id)}" rows="4" placeholder='Isi pasangan dalam format JSON, contoh: {"1":"A","2":"B"}'>${esc(saved&&typeof saved==='object'?JSON.stringify(saved,null,2):saved||'')}</textarea>`;
       let options=q.options||[];if(q.type==='TRUE_FALSE'&&!options.length)options=[{id:'TRUE',label:'True'},{id:'FALSE',label:'False'}];
       return `<div class="cgv-answer-options">${options.map(o=>{const v=String(o.id!==undefined?o.id:o.value!==undefined?o.value:o.label!==undefined?o.label:o),label=o.label||o.text||v;return `<label class="cgv-option"><input type="radio" name="answer_${attr(q.id)}" class="cgv-answer" data-qid="${attr(q.id)}" value="${attr(v)}" ${String(saved)===v?'checked':''}><span>${esc(label)}</span></label>`}).join('')}</div>`;
@@ -4334,12 +4344,12 @@ App.openBatchForm = function(row=null){
     const renderQ=()=>{
       const q=qs[current];const body=panel('cgvQuestionBody');if(!q||!body)return;
       const saved=q.saved_answer;
-      body.innerHTML=`<div class="cgv-question-count">QUESTION ${current+1} OF ${qs.length} <span>${esc(q.points)} point(s)</span></div><h3>${esc(q.prompt)}</h3>${q.media_url?`<div class="cgv-question-media">${q.media_type==='AUDIO'?`<audio controls src="${attr(q.media_url)}"></audio>`:q.media_type==='VIDEO'?`<video controls src="${attr(q.media_url)}"></video>`:`<a href="${attr(q.media_url)}" target="_blank" rel="noopener">Open question media</a>`}</div>`:''}<div class="cgv-question-answer">${answerHTML(q)}</div><div class="cgv-save-state" id="cgvSaveState">Jawaban tersimpan otomatis setelah perubahan.</div>`;
+      body.innerHTML=`<div class="cgv-question-count">QUESTION ${current+1} OF ${qs.length} <span>${esc(q.points)} point(s)</span></div><h3>${esc(q.prompt)}</h3>${q.media_url?`<div class="cgv-question-media">${q.media_type==='AUDIO'?`<audio controls src="${attr(q.media_url)}"></audio>`:q.media_type==='VIDEO'?`<video controls src="${attr(q.media_url)}"></video>`:q.media_type==='IMAGE'?`<img class="v44-img" src="${attr(q.media_url)}" alt="">`:`<a href="${attr(q.media_url)}" target="_blank" rel="noopener">Open question media</a>`}</div>`:''}<div class="cgv-question-answer">${answerHTML(q)}</div><div class="cgv-save-state" id="cgvSaveState">Jawaban tersimpan otomatis setelah perubahan.</div>`;
       body.querySelectorAll('.cgv-answer').forEach(el=>{el.addEventListener('input',()=>this.queueAssessmentAnswerV2(q,body));el.addEventListener('change',()=>this.queueAssessmentAnswerV2(q,body));});
       panel('cgvQuestionPrev').disabled=current===0;panel('cgvQuestionNext').textContent=current===qs.length-1?'Review & submit':'Next question';
     };
     const remaining=()=>data.deadline_at?Math.max(0,Math.ceil((Date.parse(data.deadline_at)-Date.now())/1000)):null;
-    root.innerHTML=`<div class="cgv-player-head"><button class="btn btn-light" onclick="App.loadStudentAssessmentsV2()"><i class="bi bi-arrow-left"></i> Back</button><div><small>ASSESSMENT IN PROGRESS</small><h2>${esc(data.assessment.title)}</h2></div><div class="cgv-timer" id="cgvTimer">${data.deadline_at?'--:--':'Untimed'}</div></div><div class="cgv-player-layout"><aside class="cgv-question-nav"><h3>Question map</h3><div id="cgvQuestionMap">${qs.map((q,i)=>`<button type="button" data-qindex="${i}" class="${q.saved_answer!==null&&q.saved_answer!==undefined?'answered':''}" onclick="App.goAssessmentQuestionV2(${i})">${i+1}</button>`).join('')}</div></aside><section class="cgv-player-card"><div id="cgvQuestionBody"></div><div class="cgv-player-actions"><button class="btn btn-light" id="cgvQuestionPrev">Previous</button><button class="btn btn-primary" id="cgvQuestionNext">Next question</button></div></section></div>`;
+    root.innerHTML=`<div class="cgv-player-head"><button class="btn btn-light" onclick="App.loadStudentAssessmentsV2()"><i class="bi bi-arrow-left"></i> Back</button><div><small>ASSESSMENT IN PROGRESS</small><h2>${esc(data.assessment.title)}</h2></div><div class="cgv-timer" id="cgvTimer">${data.deadline_at?'--:--':'Untimed'}</div></div>${App._v44ContentsHtml(data.assessment)}<div class="cgv-player-layout"><aside class="cgv-question-nav"><h3>Question map</h3><div id="cgvQuestionMap">${qs.map((q,i)=>`<button type="button" data-qindex="${i}" class="${q.saved_answer!==null&&q.saved_answer!==undefined?'answered':''}" onclick="App.goAssessmentQuestionV2(${i})">${i+1}</button>`).join('')}</div></aside><section class="cgv-player-card"><div id="cgvQuestionBody"></div><div class="cgv-player-actions"><button class="btn btn-light" id="cgvQuestionPrev">Previous</button><button class="btn btn-primary" id="cgvQuestionNext">Next question</button></div></section></div>`;
     this._v2AssessmentRenderQuestion=renderQ;this._v2AssessmentCurrentIndex=()=>current;this._v2AssessmentSetIndex=i=>{current=Math.min(qs.length-1,Math.max(0,i));renderQ();};
     this.goAssessmentQuestionV2=i=>this._v2AssessmentSetIndex(i);
     panel('cgvQuestionPrev').onclick=()=>this._v2AssessmentSetIndex(current-1);
@@ -4353,6 +4363,7 @@ App.openBatchForm = function(row=null){
     this._v2AssessmentDebounce[id]=setTimeout(async()=>{
       let answer=null;
       if(q.type==='MULTI_SELECT')answer=[...body.querySelectorAll(`.cgv-multi[data-qid="${CSS.escape(id)}"]:checked`)].map(x=>x.value);
+      else if(q.type==='MATCHING'&&body.querySelector('.cgv-match')){answer={};body.querySelectorAll('.cgv-match').forEach(el=>{if(el.value)answer[el.dataset.key]=el.value;});}
       else if(q.type==='MCQ'||q.type==='TRUE_FALSE')answer=body.querySelector(`.cgv-answer[data-qid="${CSS.escape(id)}"]:checked`)?.value||'';
       else {const el=body.querySelector(`.cgv-answer[data-qid="${CSS.escape(id)}"]`);answer=el?el.value:'';if(q.type==='MATCHING'&&answer){try{answer=JSON.parse(answer)}catch(e){if(status)status.textContent='Format pasangan harus berupa JSON yang valid.';return;}}}
       try{await call('student.assessment.answer',{attempt_id:this._v2Attempt.attempt_id,question_id:id,answer});q.saved_answer=answer;if(status)status.textContent='Tersimpan.';const map=panel('cgvQuestionMap')?.querySelector(`[data-qindex="${this._v2AssessmentCurrentIndex()}"]`);map?.classList.add('answered');}
@@ -4378,10 +4389,6 @@ App.openBatchForm = function(row=null){
   };
   App.setTutorStatusV2=async function(id,status){if(!confirm('Ubah status akun tutor?'))return;try{await call('admin.tutor.status',{tutor_id:id,status},true);showToast('Status tutor diperbarui.');await this.loadV2Tutors()}catch(e){showToast(e.message,'error')}};
 
-  // Owner: structured levels.
-  App.loadV2Levels=async function(){const root=panel('admin-view-levels-v2');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Loading levels...</div>';try{const rows=await call('admin.levels',{},true);root.innerHTML=sectionHead('ACADEMIC STRUCTURE','Learning Levels','Kelola jenjang Spark, Flow, Mastery, Zenith, dan level tambahan.')+`<div class="cgv-two-col">${card('Add learning level',`<form id="cgvLevelForm" class="cgv-form-grid">${input('cgvLevelCode','Level code','text','',true,'CONVERSATION_A2')}${input('cgvLevelName','Level name','text','',true)}${input('cgvLevelOrder','Sequence','number','1',true)}${textarea('cgvLevelDesc','Description','',2)}${textarea('cgvLevelEntry','Entry criteria','',2)}${textarea('cgvLevelCompletion','Completion criteria','',2)}<div class="cgv-form-actions"><button class="btn btn-primary">Save level</button></div></form>`,'bi-layers')}${card('Level design note',`<p class="cgv-help">Gunakan level sebagai master progression. Penempatan dan kelulusan level tetap memerlukan bukti kompetensi, bukan hanya jumlah pertemuan.</p><div class="cgv-level-steps"><span>Spark</span><i class="bi bi-arrow-right"></i><span>Flow</span><i class="bi bi-arrow-right"></i><span>Mastery</span><i class="bi bi-arrow-right"></i><span>Zenith</span></div>`,'bi-signpost-split')}</div><div class="cgv-section-spacer"></div><div class="cgv-card"><h3>Configured levels</h3>${table(['Order','Code','Level','Description','Status'],rows.map(x=>`<tr><td>${esc(x.order)}</td><td><code>${esc(x.code)}</code></td><td><strong>${esc(x.name)}</strong></td><td>${esc(x.description)}</td><td><span class="cgv-pill ${x.status==='ACTIVE'?'is-good':'is-muted'}">${esc(x.status)}</span></td></tr>`).join(''))}</div>`;
-      panel('cgvLevelForm').onsubmit=async e=>{e.preventDefault();try{await call('admin.level.save',{code:panel('cgvLevelCode').value,name:panel('cgvLevelName').value,order:panel('cgvLevelOrder').value,description:panel('cgvLevelDesc').value,entry_criteria:panel('cgvLevelEntry').value,completion_criteria:panel('cgvLevelCompletion').value},true);showToast('Level disimpan.');await this.loadV2Levels()}catch(err){showToast(err.message,'error')}};
-    }catch(e){root.innerHTML=empty(e.message||'Gagal memuat level.')}};
 
   // Owner: package credit rules, manual opening balance and ledger.
   App.loadV2PackageCredits=async function(){const root=panel('admin-view-package-credits');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat paket...</div>';try{
@@ -4420,10 +4427,6 @@ App.openBatchForm = function(row=null){
     }catch(e){this.toast(e.message,'error')}
   };
 
-  // Owner and Tutor: skill assessment entry, distinct from existing monthly five-skill Data_Report.
-  App.loadV2SkillsManager=async function(isTutor=false){const root=panel(isTutor?'admin-view-tutor-skills':'admin-view-skills-v2');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat data siswa...</div>';try{const [students,skills]=await Promise.all([call(isTutor?'tutor.students':'admin.students',{},!isTutor),call(isTutor?'tutor.skills':'admin.skills',{},!isTutor)]);const opts=students.map(x=>({value:x.enrollment_id,label:x.name+' · '+x.batch_name}));root.innerHTML=sectionHead('LEARNING ANALYTICS','Skill Assessment','Catat kemampuan Listening, Speaking, Reading, Writing, Grammar, dan Vocabulary dengan rubrik tutor.')+`<div class="cgv-two-col">${card('Record skill assessment',`<form id="cgvSkillForm" class="cgv-form-grid">${select('cgvSkillEnrollment','Siswa / enrollment',opts)}${select('cgvSkillType','Kompetensi',['LISTENING','SPEAKING','READING','WRITING','GRAMMAR','VOCABULARY'].map(x=>({value:x,label:x[0]+x.slice(1).toLowerCase()})))}${input('cgvSkillScore','Score','number','',true)}${input('cgvSkillMax','Maximum score','number','100',true)}${input('cgvSkillDate','Tanggal asesmen','date',dateToday())}${textarea('cgvSkillFeedback','Feedback tutor','',3)}<div class="cgv-form-actions"><button class="btn btn-primary">Save assessment</button></div></form>`,'bi-graph-up-arrow')}${card('Assessment principles',`<p class="cgv-help">Gunakan rubrik konsisten antarsesi. Masukkan skor berdasarkan bukti performa; jangan menyamakan penyelesaian modul dengan penguasaan kompetensi.</p><p class="cgv-help">Data kompetensi ini tersimpan terpisah dari laporan bulanan lama agar histori tidak berubah.</p>`,'bi-clipboard2-check')}</div><div class="cgv-section-spacer"></div><div class="cgv-card"><h3>Recent skill assessments</h3>${table(['Student','Skill','Score','Date','Feedback'],skills.slice(0,100).map(x=>`<tr><td>${esc(x.student_name||'—')}</td><td>${esc(x.skill)}</td><td>${esc(x.score)}/${esc(x.max_score)}</td><td>${esc(x.assessment_date)}</td><td>${esc(x.feedback||'—')}</td></tr>`).join(''))}</div>`;
-      panel('cgvSkillForm').onsubmit=async e=>{e.preventDefault();try{const d={enrollment_id:panel('cgvSkillEnrollment').value,skill:panel('cgvSkillType').value,score:panel('cgvSkillScore').value,max_score:panel('cgvSkillMax').value,assessment_date:panel('cgvSkillDate').value,feedback:panel('cgvSkillFeedback').value};await call(isTutor?'tutor.skill.save':'admin.skill.save',d,!isTutor);showToast('Skill assessment tersimpan.');await this.loadV2SkillsManager(isTutor)}catch(err){showToast(err.message,'error')}};
-    }catch(e){root.innerHTML=empty(e.message||'Gagal memuat skill assessments.')}};
 
   // Owner: expense records and simple cash movement reporting.
   App.loadV2Expenses=async function(){const root=panel('admin-view-expenses-v2');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat pengeluaran...</div>';try{const rows=await call('admin.expenses',{},true);const total=rows.reduce((a,x)=>a+Number(x.amount||0),0);root.innerHTML=sectionHead('BUSINESS FINANCE','Operating Expenses','Catat biaya operasional Cogniora untuk laporan arus kas sederhana.')+`<div class="cgv-two-col">${card('Add expense',`<form id="cgvExpenseForm" class="cgv-form-grid">${input('cgvExpenseDate','Tanggal','date',dateToday(),true)}${select('cgvExpenseCategory','Kategori',['Tutor Honor','Learning Materials','Rent','Utilities','Promotion','Transport','Equipment','Other'].map(x=>({value:x,label:x})))}${input('cgvExpenseAmount','Nominal (Rp)','number','',true)}${select('cgvExpenseMethod','Metode pembayaran',[{value:'CASH',label:'Cash'},{value:'BANK_TRANSFER',label:'Bank transfer'},{value:'E_WALLET',label:'E-wallet'}])}${textarea('cgvExpenseDesc','Deskripsi','',2)}<div class="cgv-form-actions"><button class="btn btn-primary">Save expense</button></div></form>`,'bi-wallet')}${card('Expense overview',`<div class="cgv-finance-total"><small>Total recorded expenses</small><strong>${money(total)}</strong><span>${rows.length} transactions</span></div>`,'bi-receipt')}</div><div class="cgv-section-spacer"></div><div class="cgv-card"><h3>Expense history</h3>${table(['Date','Category','Description','Method','Amount'],rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.category)}</td><td>${esc(x.description)}</td><td>${esc(x.method)}</td><td>${money(x.amount)}</td></tr>`).join(''))}</div>`;
@@ -4440,8 +4443,7 @@ App.openBatchForm = function(row=null){
   App.loadTutorSessionsV2=async function(){const root=panel('admin-view-tutor-sessions');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat sesi...</div>';try{const rows=await call('tutor.sessions',{},true);this._v2TutorSessions=rows;root.innerHTML=sectionHead('TEACHING','My Sessions','Kelola kehadiran dan laporan setiap sesi yang Anda ampu.')+`<div class="cgv-card">${table(['Session','Group','Date','Time','Type','Status','Actions'],rows.map(x=>`<tr><td><strong>${esc(x.title)}</strong></td><td>${esc(x.batch_name)}</td><td>${esc(x.date)}</td><td>${esc(x.start)}–${esc(x.end)}</td><td>${esc(x.type)}</td><td>${esc(x.status)}</td><td><button class="btn btn-light btn-sm" onclick="App.openTutorAttendanceV2('${attr(x.id)}')">Attendance</button> <button class="btn btn-light btn-sm" onclick="App.openTutorLessonReportV2('${attr(x.id)}')">Report</button></td></tr>`).join(''))}</div>`;}catch(e){root.innerHTML=empty(e.message||'Gagal memuat sesi.')}};
   App.openTutorAttendanceV2=async function(id){try{const rows=this._v2TutorSessions||await call('tutor.sessions',{},true),s=rows.find(x=>x.id===id);if(!s)throw new Error('Session not found');const statuses=['PRESENT','LATE','ABSENT','EXCUSED'];const html=`<div class="cgv-modal-wide"><div class="cgv-modal-intro"><small>SESSION ATTENDANCE</small><h3>${esc(s.title)} · ${esc(s.batch_name)}</h3><p>${esc(s.date)} ${esc(s.start)}–${esc(s.end)}</p></div><form id="cgvTutorAttendanceForm">${table(['Student','Attendance','Note'],s.students.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(x.student_id)}</small></td><td><select class="input" name="st_${attr(x.enrollment_id)}">${statuses.map(k=>`<option value="${k}" ${x.attendance===k?'selected':''}>${k}</option>`).join('')}</select></td><td><input class="input" name="nt_${attr(x.enrollment_id)}" placeholder="Optional note"></td></tr>`).join(''))}<div class="cgv-form-actions"><button class="btn btn-primary">Save attendance</button></div></form></div>`;modal('Session attendance',html);panel('cgvTutorAttendanceForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),records=s.students.map(x=>({enrollment_id:x.enrollment_id,status:fd.get('st_'+x.enrollment_id)||'PRESENT',note:fd.get('nt_'+x.enrollment_id)||''}));try{const r=await call('tutor.attendance.save',{schedule_id:id,records},true);showToast(`${r.saved} attendance tersimpan; error ${r.error_count}.`);this.closeModal();await this.loadTutorSessionsV2();}catch(err){showToast(err.message,'error')}};}catch(e){this.toast(e.message,'error')}};
   App.openTutorLessonReportV2=async function(id){try{const rows=this._v2TutorSessions||await call('tutor.sessions',{},true),s=rows.find(x=>x.id===id);if(!s)throw new Error('Session not found');const html=`<div class="cgv-modal-wide"><div class="cgv-modal-intro"><small>LESSON REPORT</small><h3>${esc(s.title)}</h3><p>${esc(s.batch_name)} · ${esc(s.date)}</p></div><form id="cgvLessonReportForm" class="cgv-form-grid">${select('cgvLessonEnrollment','Student (optional)',s.students.map(x=>({value:x.enrollment_id,label:x.name})),'General group report')}${input('cgvLessonTopic','Topic','text',s.title,true)}${textarea('cgvLessonObjective','Learning objective','',2)}${textarea('cgvLessonActivities','Learning activities','',3)}${textarea('cgvLessonVocabulary','New vocabulary','',2)}${textarea('cgvLessonCompetency','Competencies trained','',2)}${textarea('cgvLessonPerformance','Student performance','',3)}${textarea('cgvLessonChallenges','Challenges','',2)}${textarea('cgvLessonFollowup','Follow-up plan','',2)}<div class="cgv-form-actions"><button class="btn btn-primary">Save lesson report</button></div></form></div>`;modal('Lesson report',html);panel('cgvLessonReportForm').onsubmit=async e=>{e.preventDefault();const d={schedule_id:id,enrollment_id:panel('cgvLessonEnrollment').value,topic:panel('cgvLessonTopic').value,objective:panel('cgvLessonObjective').value,activities:panel('cgvLessonActivities').value,vocabulary:panel('cgvLessonVocabulary').value,competency:panel('cgvLessonCompetency').value,performance:panel('cgvLessonPerformance').value,challenges:panel('cgvLessonChallenges').value,follow_up:panel('cgvLessonFollowup').value};try{await call('tutor.lessonReport.save',d,true);showToast('Lesson report tersimpan.');this.closeModal();await this.loadTutorReportsV2()}catch(err){showToast(err.message,'error')}};}catch(e){this.toast(e.message,'error')}};
-  App.loadTutorStudentsV2=async function(){const root=panel('admin-view-tutor-students');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat siswa...</div>';try{const rows=await call('tutor.students',{},true);root.innerHTML=sectionHead('PEOPLE','My Students','Siswa pada kelompok belajar yang ditugaskan kepada Anda.')+`<div class="cgv-card">${table(['Student','Group','Program / Level','Status','Action'],rows.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(x.email||x.phone||'')}</small></td><td>${esc(x.batch_name)}</td><td>${esc(x.program_id||'—')}<small>${esc(x.level||'')}</small></td><td>${esc(x.status)}</td><td><button class="btn btn-light btn-sm" onclick="App.openTutorStudentSkillV2('${attr(x.enrollment_id)}')">Record skill</button></td></tr>`).join(''))}</div>`;this._v2TutorStudents=rows;}catch(e){root.innerHTML=empty(e.message||'Gagal memuat siswa.')}};
-  App.openTutorStudentSkillV2=async function(enrollmentId){await this.loadTutorSkillsV2();const x=(this._v2TutorStudents||[]).find(s=>s.enrollment_id===enrollmentId);if(x&&panel('cgvSkillEnrollment'))panel('cgvSkillEnrollment').value=enrollmentId;};
+  App.loadTutorStudentsV2=async function(){const root=panel('admin-view-tutor-students');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat siswa...</div>';try{const rows=await call('tutor.students',{},true);root.innerHTML=sectionHead('PEOPLE','My Students','Siswa pada kelompok belajar yang ditugaskan kepada Anda.')+`<div class="cgv-card">${table(['Student','Group','Program / Level','Status'],rows.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(x.email||x.phone||'')}</small></td><td>${esc(x.batch_name)}</td><td>${esc(x.program_id||'—')}<small>${esc(x.level||'')}</small></td><td>${esc(x.status)}</td></tr>`).join(''))}</div>`;this._v2TutorStudents=rows;}catch(e){root.innerHTML=empty(e.message||'Gagal memuat siswa.')}};
   App.loadTutorReportsV2=async function(owner=false){const root=panel(owner?'admin-view-lesson-reports-v2':'admin-view-tutor-reports');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat laporan sesi...</div>';try{const rows=await call('tutor.lessonReports',{},true);root.innerHTML=sectionHead('TEACHING RECORDS','Lesson Reports','Riwayat laporan pembelajaran per sesi.')+`<div class="cgv-card">${table(['Date','Session','Group','Topic','Competency','Performance','Follow-up'],rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.title)}</td><td>${esc(x.batch_name)}</td><td>${esc(x.topic)}</td><td>${esc(x.competency||'—')}</td><td>${esc(x.performance||'—')}</td><td>${esc(x.follow_up||'—')}</td></tr>`).join(''))}</div>`;}catch(e){root.innerHTML=empty(e.message||'Gagal memuat laporan.')}};
 
   // Tutor content authoring and assignment creation, scoped to assigned groups.
@@ -4452,7 +4454,6 @@ App.openBatchForm = function(row=null){
       panel('cgvTutorAssignmentForm').onsubmit=async e=>{e.preventDefault();const d={title:panel('cgvAsgTitle').value,description:panel('cgvAsgDesc').value,month:panel('cgvAsgMonth').value,due_date:panel('cgvAsgDue').value,required:panel('cgvAsgRequired').checked,status:'ACTIVE'};try{const a=await call('tutor.assignment.save',d,true);await call('tutor.assignment.assign',{assignment_id:a.id,batch_id:panel('cgvAsgBatch').value,unlock_after_meeting:0,status:'ACTIVE'},true);showToast('Tugas berhasil dibuat dan dibagikan.');await this.loadTutorAssignmentsV2()}catch(err){showToast(err.message,'error')}};
     }catch(e){root.innerHTML=empty(e.message||'Gagal memuat tugas.')}};
   App.loadTutorReviewV2=async function(){const root=panel('admin-view-tutor-review');root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat submission...</div>';try{const rows=await call('tutor.assignment.submissions',{status:'SUBMITTED'},true);root.innerHTML=sectionHead('ASSESSMENT','Review Queue','Periksa tugas yang dikumpulkan siswa, berikan nilai, atau minta revisi.')+`<div class="cgv-review-list">${rows.map(x=>`<article class="cgv-review-card"><div><span class="cgv-pill">${esc(x.assignment_title||'Assignment')}</span><h3>${esc(x.student_name||x.student_id)}</h3><p>${esc(x.submitted_at)} · Attempt ${esc(x.attempt)}</p><div class="cgv-student-answer">${esc(x.text||'Tidak ada jawaban teks.')} ${x.file_id?`<small>Drive file ID: ${esc(x.file_id)}</small>`:''}</div></div><form class="cgv-review-form" data-id="${attr(x.student_assignment_id)}"><label>Decision<select class="input" name="decision"><option value="ACCEPTED">Accept</option><option value="NEED_REVISION">Need revision</option></select></label><label>Score (0–100)<input class="input" type="number" name="score" min="0" max="100" value="80"></label><label>Feedback<textarea class="input" name="feedback" rows="2"></textarea></label><button class="btn btn-primary btn-sm">Save review</button></form></article>`).join('')||empty('Tidak ada tugas yang menunggu pemeriksaan.')}</div>`;document.querySelectorAll('.cgv-review-form').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const fd=new FormData(f);try{await call('tutor.assignment.review',{student_assignment_id:f.dataset.id,decision:fd.get('decision'),score:fd.get('score'),feedback:fd.get('feedback')},true);showToast('Review tersimpan.');await this.loadTutorReviewV2()}catch(err){showToast(err.message,'error')}})}catch(e){root.innerHTML=empty(e.message||'Gagal memuat review queue.')}};
-  App.loadTutorSkillsV2=async function(){return this.loadV2SkillsManager(true)};
 
   App.openAdminPasswordV2=function(){
     modal('Change Password',`<form id="cgvAdminPwdForm" class="cgv-form-grid">${input('cgvPwdCurrent','Password saat ini','password','',true)}${input('cgvPwdNew','Password baru (min. 10 karakter)','password','',true)}${input('cgvPwdConfirm','Ulangi password baru','password','',true)}<div class="cgv-form-actions"><button class="btn btn-primary" type="submit">Simpan password</button></div></form>`);
@@ -4477,10 +4478,8 @@ App.openBatchForm = function(row=null){
   };
   const adminCustom={
     'tutors':['Tutor Management','Buat akun tutor dan atur penugasan kelompok.',()=>App.loadV2Tutors()],
-    'levels-v2':['Learning Levels','Kelola struktur level pembelajaran.',()=>App.loadV2Levels()],
     'package-credits':['Package Credits','Aturan paket dan saldo kuota pertemuan.',()=>App.loadV2PackageCredits()],
     'assessments-v2':['Assessment Management','Latihan, ulangan, dan ujian online.',()=>App.loadV2Assessments(false)],
-    'skills-v2':['Skill Assessments','Penilaian enam kompetensi bahasa.',()=>App.loadV2SkillsManager(false)],
     'lesson-reports-v2':['Lesson Reports','Laporan pembelajaran seluruh sesi.',()=>App.loadTutorReportsV2(true)],
     'expenses-v2':['Operating Expenses','Catat biaya operasional.',()=>App.loadV2Expenses()],
     'exports-v2':['Report Center','Ekspor laporan terpisah berdasarkan filter.',()=>App.loadV2Exports()],
@@ -4491,13 +4490,13 @@ App.openBatchForm = function(row=null){
     'tutor-assignments':['Assignments','Buat dan distribusikan tugas.',()=>App.loadTutorAssignmentsV2()],
     'tutor-assessments':['My Assessments','Buat asesmen untuk kelompok yang diampu.',()=>App.loadV2Assessments(true)],
     'tutor-review':['Review Queue','Periksa submission dan berikan feedback.',()=>App.loadTutorReviewV2()],
-    'tutor-reports':['Lesson Reports','Catat laporan setiap sesi.',()=>App.loadTutorReportsV2()],
-    'tutor-skills':['Skill Progress','Catat hasil asesmen kompetensi siswa.',()=>App.loadTutorSkillsV2()]
+    'tutor-reports':['Lesson Reports','Catat laporan setiap sesi.',()=>App.loadTutorReportsV2()]
   };
   App.openAdminRoute=async function(name='overview'){
     injectStructure();
     if(!this.adminToken){this.showLogin('admin');return;}
     const isTutor=role()==='TUTOR';let route=String(name||'overview').replace(/^#/,'');
+    if(['levels-v2','skills-v2','tutor-skills'].includes(route))route=isTutor?'tutor-dashboard':'overview';
     if(isTutor&&!route.startsWith('tutor-'))route='tutor-dashboard';
     if(!isTutor&&route.startsWith('tutor-'))route='overview';
     if(adminCustom[route]){
@@ -4510,10 +4509,11 @@ App.openBatchForm = function(row=null){
   const oldOpenPrivateRoute=App.openPrivateRoute;
   App.openPrivateRoute=async function(name='dashboard',opts={}){
     const route=String(name||'dashboard').replace(/^#/,'');
-    if(['programs','assessments','skills'].includes(route)){
+    if(route==='skills'){this.showStudentShell?.();return oldOpenPrivateRoute.call(this,'dashboard',opts);}
+    if(['programs','assessments'].includes(route)){
       if(!this.token){this.showLogin('student');return;}
       this.showStudentShell();
-      const loaders={programs:()=>this.loadStudentProgramsV2(),assessments:()=>this.loadStudentAssessmentsV2(),skills:()=>this.loadStudentSkillsV2()};
+      const loaders={programs:()=>this.loadStudentProgramsV2(),assessments:()=>this.loadStudentAssessmentsV2()};
       return openCustomStudent(route,loaders[route]);
     }
     return oldOpenPrivateRoute.call(this,route,opts);
@@ -4524,7 +4524,7 @@ App.openBatchForm = function(row=null){
   App.validateAdminSession=async function(){const r=await oldValidateAdminSession.call(this);this.showAdminShell?.();return r;};
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-admin-route]');if(b){e.preventDefault();e.stopPropagation();App.openAdminRoute(b.dataset.adminRoute);}
-    const s=e.target.closest('[data-route]');if(s){const r=(s.dataset.route||'').replace(/^#/,'');if(['programs','assessments','skills'].includes(r)){e.preventDefault();e.stopPropagation();App.openPrivateRoute(r);}}
+    const s=e.target.closest('[data-route]');if(s){const r=(s.dataset.route||'').replace(/^#/,'');if(['programs','assessments'].includes(r)){e.preventDefault();e.stopPropagation();App.openPrivateRoute(r);}}
   },true);
 
   // File uploads: preserve the native Apps Script form path. On Vercel, encode a
@@ -4633,6 +4633,307 @@ App.openBatchForm = function(row=null){
 window.App=App;
 document.addEventListener('DOMContentLoaded',()=>App.init());
 
+  
+/* ===================== COGNIORA V44 PATCH: Learning Topics per batch (panel Certificate) ===================== */
+(function(){
+  const esc=v=>App.escape(v==null?'':String(v));
+  const attr=v=>App.escapeAttr(v==null?'':String(v));
+  const api=async(action,data={})=>{const r=await App.call(action,data,App.adminToken,{bypassCache:true});if(!r||!r.success)throw new Error(App.friendlyError(r||{}));return r.data;};
+  const st={batches:null,batchId:'',info:null};
+
+  const paint=()=>{
+    const box=document.getElementById('v44TopicBody');if(!box)return;
+    const info=st.info;
+    if(!st.batchId){box.innerHTML='<div class="admin-empty">Pilih batch untuk melihat dan menambah learning topic.</div>';return;}
+    if(!info){box.innerHTML='<div class="admin-empty">Memuat...</div>';return;}
+    box.innerHTML=`<div class="table-wrap"><table class="data-table"><thead><tr><th>Bulan</th><th>Nama</th><th>Topik</th><th>Action</th></tr></thead><tbody>${info.topics.map(t=>`<tr><td>${esc(t.month)}</td><td>${esc(t.name)}</td><td class="wrap-cell">${esc(t.topic)}</td><td><button class="btn btn-light" onclick="App.openLearningTopicForm('${attr(t.id)}')">Edit</button> <button class="btn btn-danger" onclick="App.deleteLearningTopic('${attr(t.id)}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="4"><div class="admin-empty">Belum ada topik untuk batch ini.</div></td></tr>'}</tbody></table></div><div class="muted" style="padding:10px 18px;font-size:12px">Durasi batch: ${esc(info.batch.months_total)} bulan. Topik ini tampil di sertifikat sebagai <code>{{Topik_Bulan_N}}</code> (topik) dan <code>{{Nama_Topik_Bulan_N}}</code> (nama).</div>`;
+  };
+  const loadTopics=async()=>{
+    st.info=null;paint();
+    if(!st.batchId)return;
+    try{st.info=await api('admin.learningTopics',{batch_id:st.batchId});}catch(e){App.toast(e.message,'error');}
+    paint();
+    const b=document.getElementById('v44AddTopicBtn');if(b)b.disabled=!st.info;
+  };
+
+  App.openLearningTopicForm=function(id){
+    if(!st.info)return;
+    const row=id?st.info.topics.find(t=>String(t.id)===String(id)):null;
+    const month=row?row.month:st.info.next_month;
+    this.modalLocked=false;this.modalTitle(row?'Edit Learning Topic':'Add Learning Topic');
+    this.modalBody(`<form id="v44TopicForm"><div class="muted" style="margin-bottom:10px">Batch: <strong>${esc(st.info.batch.name)}</strong></div><div class="form-group"><label>Nama</label><input class="input" name="name" id="v44TopicName" value="${attr(row?row.name:'Topik Bulan '+month)}" placeholder="Topik Bulan 1" required></div><div class="form-group"><label>Bulan ke- (1 sampai ${esc(st.info.batch.months_total)})</label><input class="input" type="number" name="month" id="v44TopicMonth" min="1" max="${attr(st.info.batch.months_total)}" value="${attr(month)}" required></div><div class="form-group"><label>Topik</label><input class="input" name="topic" value="${attr(row?row.topic:'')}" placeholder="Talking about self" required></div><button class="btn btn-primary" type="submit" id="v44TopicSave">${row?'Save Changes':'Save Topic'}</button></form>`);
+    this.openModal();
+    if(!row){const m=document.getElementById('v44TopicMonth'),n=document.getElementById('v44TopicName');let auto=true;n.addEventListener('input',()=>{auto=false;});m.addEventListener('input',()=>{if(auto)n.value='Topik Bulan '+m.value;});}
+    document.getElementById('v44TopicForm').addEventListener('submit',async e=>{
+      e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget).entries());d.batch_id=st.batchId;d.id=row?row.id:'';
+      const btn=document.getElementById('v44TopicSave');btn.disabled=true;
+      try{await api('admin.learningTopic.save',d);this.closeModal();this.toast('Learning topic tersimpan.','success');await loadTopics();}
+      catch(err){this.toast(err.message,'error');btn.disabled=false;}
+    });
+  };
+  App.deleteLearningTopic=async function(id){
+    if(!confirm('Hapus learning topic ini?'))return;
+    try{await api('admin.learningTopic.delete',{id});this.toast('Learning topic dihapus.','success');await loadTopics();}
+    catch(e){this.toast(e.message,'error');}
+  };
+
+  const baseCerts=App.loadAdminCertificates;
+  App.loadAdminCertificates=async function(){
+    const r=await baseCerts.apply(this,arguments);
+    const root=document.getElementById('admin-view-certificates');if(!root)return r;
+    root.querySelector('#v44TopicPanel')?.remove();
+    try{if(!st.batches){const b=await App.call('admin.batches',{},this.adminToken);st.batches=b&&b.success?(b.data||[]):[];}}catch(e){st.batches=st.batches||[];}
+    root.insertAdjacentHTML('afterbegin',`<div class="admin-panel" id="v44TopicPanel" style="margin-bottom:16px"><div class="admin-panel-head"><div><h2>Learning Topics</h2><p>Pilih batch, lalu tambahkan topik tiap bulan (mis. Topik Bulan 1 = Talking about self). Topik dipakai pada sertifikat batch tersebut.</p></div><div class="admin-actions"><select class="input" id="v44TopicBatch" style="min-width:200px"><option value="">Pilih batch...</option>${st.batches.map(b=>`<option value="${attr(b.id)}" ${b.id===st.batchId?'selected':''}>${esc(b.name)}</option>`).join('')}</select><button class="btn btn-primary" id="v44AddTopicBtn" disabled onclick="App.openLearningTopicForm()">Add Learning Topic</button></div></div><div id="v44TopicBody"></div></div>`);
+    document.getElementById('v44TopicBatch').addEventListener('change',e=>{st.batchId=e.target.value;loadTopics();});
+    if(st.batchId)loadTopics();else paint();
+    return r;
+  };
+})();
+  
+/* ===================== COGNIORA V44 PATCH: Assessment builder (Owner & Tutor) ===================== */
+(function(){
+  const esc=v=>App.escape(v==null?'':String(v));
+  const attr=v=>App.escapeAttr(v==null?'':String(v));
+  const $=id=>document.getElementById(id);
+  const toast=(m,t='success')=>App.toast(m,t);
+  const api=async(action,data={})=>{const r=await App.call(action,data,App.adminToken,{bypassCache:true});if(!r||!r.success)throw new Error(App.friendlyError?App.friendlyError(r||{}):(r&&r.message)||'Request failed');return r.data;};
+  const QTYPES=[['MCQ','Pilihan ganda (satu jawaban benar)'],['MULTI_SELECT','Pilihan ganda (lebih dari satu jawaban benar)'],['TRUE_FALSE','Benar / Salah'],['SHORT_ANSWER','Jawaban singkat'],['MATCHING','Menjodohkan'],['ESSAY','Esai (dinilai manual)']];
+  const TYPE_LABEL={PRACTICE:'Practice / Latihan',TEST:'Test / Ulangan',EXAM:'Examination / Ujian'};
+  const B={who:'admin',id:'',info:{},contents:[],questions:[],batches:[],draft:null,rows:[]};
+  const pre=(who)=>who==='tutor'?'tutor':'admin';
+  const letter=i=>String.fromCharCode(65+i);
+  const toLocal=iso=>{if(!iso)return '';const d=new Date(iso);if(isNaN(d))return '';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;};
+  const newDraft=(type='MCQ')=>({question_id:'',map_id:'',type,prompt:'',points:1,media_type:'',media_url:'',explanation:'',opts:[{label:'',correct:true},{label:'',correct:false}],tf:'TRUE',answers:[''],pairs:[{l:'',r:''},{l:'',r:''}]});
+
+  /* ---------- Daftar ---------- */
+  App.loadV2Assessments=async function(isTutor=false){
+    const root=$(isTutor?'admin-view-tutor-assessments':'admin-view-assessments-v2');B.who=isTutor?'tutor':'admin';B.root=root;
+    root.innerHTML='<div class="cgv-loading"><span class="btn-spinner"></span> Memuat asesmen...</div>';
+    try{
+      const [rows,batches]=await Promise.all([api(pre(B.who)+'.assessments'),api(isTutor?'tutor.students':'admin.batches')]);
+      B.rows=rows||[];
+      B.batches=isTutor?[...new Map((batches||[]).map(x=>[x.batch_id,{id:x.batch_id,name:x.batch_name}])).values()]:(batches||[]);
+      root.innerHTML=`<div class="cgv-page-head"><div><small>ASSESSMENT MANAGEMENT</small><h2>${isTutor?'My Assessments':'Assessment Management'}</h2><p>Buat latihan, ulangan, dan ujian berbasis web. Soal pilihan dikoreksi otomatis; esai diperiksa tutor.</p></div><button class="btn btn-primary" data-v44="new-asm"><i class="bi bi-plus-lg"></i> Buat assessment</button></div><div class="cgv-card"><h3>Daftar assessment</h3><div class="cgv-table-wrap"><table class="cgv-table"><thead><tr><th>Title</th><th>Group</th><th>Type</th><th>Questions</th><th>Window</th><th>Status</th><th>Actions</th></tr></thead><tbody>${B.rows.map((x,i)=>`<tr><td><strong>${esc(x.title)}</strong><small>${esc(x.description||'')}</small></td><td>${esc(x.batch_name||'—')}</td><td>${esc(x.type)}</td><td>${esc(x.question_count)}</td><td>${esc(x.start_at||'Any time')}<small>${esc(x.end_at||'')}</small></td><td><span class="cgv-pill ${x.status==='PUBLISHED'?'is-good':'is-muted'}">${esc(x.status)}</span></td><td><button class="btn btn-light btn-sm" data-v44="edit-asm" data-i="${i}">Edit & soal</button> <button class="btn btn-light btn-sm" data-v44="results" data-id="${attr(x.id)}">Results</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="cgv-empty"><i class="bi bi-inbox"></i><strong>Belum ada assessment.</strong></div></td></tr>'}</tbody></table></div></div>`;
+    }catch(e){root.innerHTML=`<div class="cgv-empty"><i class="bi bi-inbox"></i><strong>${esc(e.message||'Gagal memuat asesmen.')}</strong></div>`;}
+  };
+  App.openAssessmentQuestionsV2=async function(id,who){const i=B.rows.findIndex(x=>x.id===id);await openBuilder(i>=0?B.rows[i]:null,true);};
+
+  /* ---------- Builder ---------- */
+  const openBuilder=async(row,scrollToQ)=>{
+    B.id=row?row.id:'';B.info=row?{...row}:{};B.contents=row?(row.contents||[]).map(c=>({...c})):[];B.questions=[];B.draft=newDraft();
+    if(row){try{B.questions=await api(pre(B.who)+'.assessment.questions',{assessment_id:row.id});}catch(e){toast(e.message,'error');}}
+    renderBuilder();
+    if(scrollToQ)$('v44QSection')?.scrollIntoView({behavior:'smooth'});
+  };
+  const field=(label,inner)=>`<label class="cgv-field"><span>${esc(label)}</span>${inner}</label>`;
+  const renderBuilder=()=>{
+    const i=B.info||{};
+    B.root.innerHTML=`<div class="cgv-page-head"><div><small>ASSESSMENT BUILDER</small><h2>${B.id?'Edit assessment':'Buat assessment'}</h2><p>1. Isi informasi · 2. Tambahkan teks / audio / gambar · 3. Tambahkan soal dan opsi jawaban.</p></div><button class="btn btn-light" data-v44="back"><i class="bi bi-arrow-left"></i> Kembali</button></div>
+    <article class="cgv-card"><div class="cgv-card-head"><span class="cgv-icon"><i class="bi bi-ui-checks"></i></span><div><h3>1. Informasi assessment</h3></div></div><div class="cgv-form-grid">
+      ${field('Judul assessment',`<input class="input" id="v44Title" value="${attr(i.title||'')}" required>`)}
+      ${field('Jenis assessment',`<select class="input" id="v44Type">${Object.keys(TYPE_LABEL).map(k=>`<option value="${k}" ${(i.type||'PRACTICE')===k?'selected':''}>${TYPE_LABEL[k]}</option>`).join('')}</select>`)}
+      ${field('Kelompok belajar',`<select class="input" id="v44Batch">${B.who==='admin'?'<option value="">Semua kelompok</option>':''}${B.batches.map(b=>`<option value="${attr(b.id)}" ${i.batch_id===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`)}
+      ${field('Mulai (opsional)',`<input class="input" type="datetime-local" id="v44Start" value="${attr(toLocal(i.start_at))}">`)}
+      ${field('Berakhir (opsional)',`<input class="input" type="datetime-local" id="v44End" value="${attr(toLocal(i.end_at))}">`)}
+      ${field('Waktu pengerjaan (menit, 0 = tanpa timer)',`<input class="input" type="number" min="0" id="v44Duration" value="${attr(i.duration!=null?i.duration:30)}">`)}
+      ${field('Maksimum percobaan',`<input class="input" type="number" min="1" id="v44Attempts" value="${attr(i.max_attempts||1)}">`)}
+      ${field('Status',`<select class="input" id="v44Status">${['DRAFT','PUBLISHED','CLOSED'].map(s=>`<option ${(i.status||'DRAFT')===s?'selected':''}>${s}</option>`).join('')}</select>`)}
+      ${field('Deskripsi / instruksi',`<textarea class="input" id="v44Desc" rows="3" placeholder="Petunjuk pengerjaan untuk siswa...">${esc(i.description||'')}</textarea>`)}
+      <label class="cgv-check"><input id="v44RandQ" type="checkbox" ${i.randomize_questions===undefined||i.randomize_questions?'checked':''}> Acak urutan soal</label>
+      <label class="cgv-check"><input id="v44RandO" type="checkbox" ${i.randomize_options?'checked':''}> Acak pilihan jawaban</label>
+      <label class="cgv-check"><input id="v44ShowScore" type="checkbox" ${i.show_score===undefined||i.show_score?'checked':''}> Tampilkan nilai setelah selesai</label>
+    </div>
+    <div class="cgv-card-head" style="margin-top:18px"><span class="cgv-icon"><i class="bi bi-collection-play"></i></span><div><h3>2. Teks, audio, atau gambar</h3><p class="cgv-help">Ditampilkan di atas soal saat siswa mengerjakan (mis. bacaan untuk Reading atau rekaman untuk Listening).</p></div></div>
+    <div id="v44Contents"></div>
+    <div class="v44-addrow"><button type="button" class="btn btn-light btn-sm" data-v44="add-blk" data-type="TEXT"><i class="bi bi-fonts"></i> Tambah teks</button><button type="button" class="btn btn-light btn-sm" data-v44="add-blk" data-type="AUDIO"><i class="bi bi-music-note-beamed"></i> Tambah audio</button><button type="button" class="btn btn-light btn-sm" data-v44="add-blk" data-type="IMAGE"><i class="bi bi-image"></i> Tambah gambar</button></div>
+    <div class="cgv-form-actions" style="margin-top:16px"><button type="button" class="btn btn-primary" id="v44SaveAsm" data-v44="save-asm">${B.id?'Simpan perubahan':'Simpan & lanjut ke soal'}</button></div></article>
+    <div class="cgv-section-spacer"></div><article class="cgv-card" id="v44QSection"></article>`;
+    renderContents();renderQuestions();
+  };
+
+  /* ----- konten ----- */
+  const renderContents=()=>{
+    const host=$('v44Contents');if(!host)return;
+    host.innerHTML=B.contents.map((c,i)=>{
+      const head=`<div class="v44-blk-head"><strong>${c.type==='TEXT'?'Teks':c.type==='AUDIO'?'Audio':'Gambar'} ${i+1}</strong><button type="button" class="btn btn-light btn-sm" data-v44="rm-blk" data-i="${i}"><i class="bi bi-trash"></i></button></div>`;
+      const title=`<input class="input b-title" placeholder="Judul (opsional)" value="${attr(c.title||'')}">`;
+      if(c.type==='TEXT')return `<div class="v44-blk" data-i="${i}">${head}${title}<textarea class="input b-text" rows="5" placeholder="Tulis teks / bacaan di sini...">${esc(c.text||'')}</textarea></div>`;
+      const src=c.src||c.url||'';
+      const prev=src?(c.type==='AUDIO'?`<audio controls src="${attr(src)}"></audio>`:`<img class="v44-img" src="${attr(src)}" alt="">`):'';
+      return `<div class="v44-blk" data-i="${i}">${head}${title}<div class="v44-upl"><input type="file" class="b-file" accept="${c.type==='AUDIO'?'audio/*,.mp3,.m4a,.wav,.ogg,.aac':'image/jpeg,image/png,image/webp,image/gif'}"><span class="muted b-state">${c.file_id?'File terunggah.':''}</span></div><input class="input b-url" placeholder="atau tempel URL https:// / tautan Google Drive" value="${attr(c.file_id?'':(c.url||''))}"><div class="v44-prev">${prev}</div></div>`;
+    }).join('')||'<div class="muted" style="margin:6px 0">Belum ada konten. Bagian ini opsional.</div>';
+  };
+  const syncContents=()=>{
+    document.querySelectorAll('#v44Contents .v44-blk').forEach(el=>{
+      const c=B.contents[+el.dataset.i];if(!c)return;
+      c.title=el.querySelector('.b-title').value;
+      if(c.type==='TEXT')c.text=el.querySelector('.b-text').value;
+      else{const u=el.querySelector('.b-url').value.trim();if(u){c.url=u;c.file_id='';c.src='';}else c.url='';}
+    });
+  };
+  const uploadFile=async(inputEl,kind)=>{
+    const f=inputEl.files&&inputEl.files[0];if(!f)return null;
+    const form=document.createElement('form');
+    const tk=document.createElement('input');tk.type='hidden';tk.name='token';tk.value=App.adminToken||'';
+    const kd=document.createElement('input');kd.type='hidden';kd.name='kind';kd.value=kind;
+    const clone=inputEl.cloneNode();clone.name='file';
+    const dt=new DataTransfer();dt.items.add(f);clone.files=dt.files;
+    form.appendChild(tk);form.appendChild(kd);form.appendChild(clone);
+    try{
+      const r=await App.callForm('assessment.media.upload',form);
+      if(!r||!r.success)throw new Error(App.friendlyError?App.friendlyError(r||{}):'Upload gagal');
+      return r.data;
+    }finally{form.remove();}
+  };
+
+  /* ----- simpan assessment ----- */
+  const saveAssessment=async()=>{
+    syncContents();
+    const title=$('v44Title').value.trim();if(!title){toast('Judul assessment wajib diisi.','error');return;}
+    const start=$('v44Start').value,end=$('v44End').value;
+    const contents=B.contents.map(c=>c.type==='TEXT'?{id:c.id,type:'TEXT',title:c.title,text:c.text}:{id:c.id,type:c.type,title:c.title,file_id:c.file_id||'',url:c.url||''});
+    const d={id:B.id,title,type:$('v44Type').value,batch_id:$('v44Batch').value,start_at:start?new Date(start).toISOString():'',end_at:end?new Date(end).toISOString():'',duration_minutes:$('v44Duration').value,max_attempts:$('v44Attempts').value,description:$('v44Desc').value,randomize_questions:$('v44RandQ').checked,randomize_options:$('v44RandO').checked,show_score:$('v44ShowScore').checked,status:$('v44Status').value,contents};
+    const btn=$('v44SaveAsm');btn.disabled=true;
+    try{
+      const r=await api(pre(B.who)+'.assessment.save',d);
+      const first=!B.id;B.id=r.id;
+      B.info={...B.info,...d,id:r.id,duration:Number(d.duration_minutes),batch_id:d.batch_id};
+      toast(first?'Assessment tersimpan. Sekarang tambahkan soal.':'Assessment tersimpan.');
+      renderBuilder();if(first)$('v44QSection')?.scrollIntoView({behavior:'smooth'});
+    }catch(e){toast(e.message,'error');}
+    finally{const b=$('v44SaveAsm');if(b)b.disabled=false;}
+  };
+
+  /* ----- soal ----- */
+  const syncDraft=()=>{
+    const d=B.draft,host=$('v44QForm');if(!d||!host)return;
+    d.prompt=$('v44QPrompt').value;d.points=$('v44QPoints').value;d.explanation=$('v44QExpl').value;
+    d.media_type=$('v44QMType').value;d.media_url=$('v44QMUrl').value;
+    const rows=[...host.querySelectorAll('.v44-opt')];
+    if(d.type==='MCQ'||d.type==='MULTI_SELECT')d.opts=rows.map(r=>({label:r.querySelector('.o-label').value,correct:r.querySelector('.o-correct').checked}));
+    else if(d.type==='SHORT_ANSWER')d.answers=rows.map(r=>r.querySelector('.o-label').value);
+    else if(d.type==='MATCHING')d.pairs=rows.map(r=>({l:r.querySelector('.o-l').value,r:r.querySelector('.o-r').value}));
+    else if(d.type==='TRUE_FALSE'){const c=host.querySelector('.o-tf:checked');d.tf=c?c.value:'TRUE';}
+  };
+  const optionsHtml=()=>{
+    const d=B.draft;
+    if(d.type==='MCQ'||d.type==='MULTI_SELECT'){
+      const multi=d.type==='MULTI_SELECT';
+      return `<div class="v44-help">Isi opsi jawaban, lalu centang ${multi?'semua jawaban yang benar':'satu jawaban yang benar'}.</div>${d.opts.map((o,i)=>`<div class="v44-opt"><input type="${multi?'checkbox':'radio'}" name="v44correct" class="o-correct" ${o.correct?'checked':''} title="Jawaban benar"><span class="v44-letter">${letter(i)}</span><input class="input o-label" value="${attr(o.label)}" placeholder="Opsi ${letter(i)}"><button type="button" class="btn btn-light btn-sm" data-v44="rm-opt" data-i="${i}" ${d.opts.length<=2?'disabled':''}><i class="bi bi-x-lg"></i></button></div>`).join('')}<button type="button" class="btn btn-light btn-sm" data-v44="add-opt"><i class="bi bi-plus-lg"></i> Tambah opsi</button>`;
+    }
+    if(d.type==='TRUE_FALSE')return `<div class="v44-help">Pilih jawaban yang benar.</div><label class="cgv-option"><input type="radio" name="v44tf" class="o-tf" value="TRUE" ${d.tf==='TRUE'?'checked':''}><span>True (Benar)</span></label><label class="cgv-option"><input type="radio" name="v44tf" class="o-tf" value="FALSE" ${d.tf==='FALSE'?'checked':''}><span>False (Salah)</span></label>`;
+    if(d.type==='SHORT_ANSWER')return `<div class="v44-help">Tulis jawaban yang diterima. Huruf besar/kecil diabaikan. Boleh lebih dari satu variasi jawaban.</div>${d.answers.map((a,i)=>`<div class="v44-opt"><input class="input o-label" value="${attr(a)}" placeholder="Jawaban yang diterima"><button type="button" class="btn btn-light btn-sm" data-v44="rm-opt" data-i="${i}" ${d.answers.length<=1?'disabled':''}><i class="bi bi-x-lg"></i></button></div>`).join('')}<button type="button" class="btn btn-light btn-sm" data-v44="add-opt"><i class="bi bi-plus-lg"></i> Tambah variasi jawaban</button>`;
+    if(d.type==='MATCHING')return `<div class="v44-help">Isi pasangan: kolom kiri adalah item soal, kolom kanan adalah pasangan yang benar. Siswa memilih pasangan dari daftar.</div>${d.pairs.map((p,i)=>`<div class="v44-opt"><input class="input o-l" value="${attr(p.l)}" placeholder="Item ${i+1}"><i class="bi bi-arrow-right"></i><input class="input o-r" value="${attr(p.r)}" placeholder="Pasangan"><button type="button" class="btn btn-light btn-sm" data-v44="rm-opt" data-i="${i}" ${d.pairs.length<=2?'disabled':''}><i class="bi bi-x-lg"></i></button></div>`).join('')}<button type="button" class="btn btn-light btn-sm" data-v44="add-opt"><i class="bi bi-plus-lg"></i> Tambah pasangan</button>`;
+    return '<div class="v44-help">Soal esai tidak memiliki opsi jawaban. Jawaban siswa dinilai manual oleh tutor.</div>';
+  };
+  const renderQuestions=()=>{
+    const host=$('v44QSection');if(!host)return;
+    if(!B.id){host.innerHTML=`<div class="cgv-card-head"><span class="cgv-icon"><i class="bi bi-patch-question"></i></span><div><h3>3. Soal</h3></div></div><div class="cgv-empty"><i class="bi bi-lock"></i><strong>Simpan assessment terlebih dahulu untuk menambahkan soal.</strong></div>`;return;}
+    const d=B.draft;
+    host.innerHTML=`<div class="cgv-card-head"><span class="cgv-icon"><i class="bi bi-patch-question"></i></span><div><h3>3. Soal (${B.questions.length})</h3></div></div>
+    <div class="cgv-table-wrap"><table class="cgv-table"><thead><tr><th>No.</th><th>Jenis</th><th>Soal</th><th>Poin</th><th></th></tr></thead><tbody>${B.questions.map((q,i)=>`<tr><td>${i+1}</td><td>${esc(q.type)}</td><td>${esc(q.prompt)}</td><td>${esc(q.points)}</td><td><button class="btn btn-light btn-sm" data-v44="edit-q" data-i="${i}">Edit</button> <button class="btn btn-light btn-sm" data-v44="rm-q" data-i="${i}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="5"><div class="cgv-empty"><i class="bi bi-inbox"></i><strong>Belum ada soal.</strong></div></td></tr>'}</tbody></table></div>
+    <h4 style="margin:18px 0 8px">${d.question_id?'Edit soal':'Tambah soal'}</h4>
+    <div id="v44QForm" class="cgv-form-grid">
+      ${field('Jenis soal',`<select class="input" id="v44QType">${QTYPES.map(t=>`<option value="${t[0]}" ${d.type===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select>`)}
+      ${field('Poin',`<input class="input" type="number" min="0.1" step="0.1" id="v44QPoints" value="${attr(d.points)}">`)}
+      ${field('Pertanyaan',`<textarea class="input" id="v44QPrompt" rows="3" placeholder="Tulis pertanyaan...">${esc(d.prompt)}</textarea>`)}
+      ${field('Media pada soal ini (opsional)',`<select class="input" id="v44QMType"><option value="">Tanpa media</option><option value="AUDIO" ${d.media_type==='AUDIO'?'selected':''}>Audio</option><option value="IMAGE" ${d.media_type==='IMAGE'?'selected':''}>Gambar</option></select>`)}
+      <div class="cgv-field"><span>Unggah atau URL media</span><input type="file" id="v44QMFile" accept="audio/*,image/*"><input class="input" id="v44QMUrl" placeholder="https://..." value="${attr(d.media_url)}"></div>
+      <div class="cgv-field"><span>Opsi jawaban</span><div id="v44Opts">${optionsHtml()}</div></div>
+      ${field('Penjelasan (opsional)',`<textarea class="input" id="v44QExpl" rows="2">${esc(d.explanation)}</textarea>`)}
+      <div class="cgv-form-actions"><button type="button" class="btn btn-primary" id="v44SaveQ" data-v44="save-q">${d.question_id?'Simpan perubahan soal':'Tambah soal'}</button>${d.question_id?'<button type="button" class="btn btn-light" data-v44="cancel-q">Batal edit</button>':''}</div>
+    </div>`;
+  };
+  const rerenderOpts=()=>{const h=$('v44Opts');if(h)h.innerHTML=optionsHtml();};
+
+  const buildQuestionPayload=()=>{
+    syncDraft();const d=B.draft;
+    if(!d.prompt.trim())throw new Error('Pertanyaan wajib diisi.');
+    let options=[],correct='';
+    if(d.type==='MCQ'||d.type==='MULTI_SELECT'){
+      const filled=d.opts.map((o,i)=>({id:letter(i),label:o.label.trim(),correct:o.correct})).filter(o=>o.label);
+      if(filled.length<2)throw new Error('Isi minimal dua opsi jawaban.');
+      const ids=filled.map((o,i)=>({...o,id:letter(i)}));
+      const right=ids.filter(o=>o.correct).map(o=>o.id);
+      if(!right.length)throw new Error('Centang jawaban yang benar.');
+      if(d.type==='MCQ'&&right.length>1)throw new Error('Pilihan ganda hanya boleh satu jawaban benar.');
+      options=ids.map(o=>({id:o.id,label:o.label}));correct=d.type==='MCQ'?right[0]:right;
+    }else if(d.type==='TRUE_FALSE'){correct=d.tf;}
+    else if(d.type==='SHORT_ANSWER'){const a=d.answers.map(x=>x.trim()).filter(Boolean);if(!a.length)throw new Error('Isi minimal satu jawaban yang diterima.');correct=a;}
+    else if(d.type==='MATCHING'){
+      const pairs=d.pairs.map(p=>({l:p.l.trim(),r:p.r.trim()})).filter(p=>p.l&&p.r);
+      if(pairs.length<2)throw new Error('Isi minimal dua pasangan.');
+      const choices=[...new Set(pairs.map(p=>p.r))];
+      options=pairs.map((p,i)=>({id:String(i+1),label:p.l,choices}));
+      correct={};pairs.forEach((p,i)=>{correct[String(i+1)]=p.r;});
+    }
+    return {assessment_id:B.id,question_id:d.question_id,question_type:d.type,prompt:d.prompt.trim(),points:d.points||1,media_type:d.media_url.trim()?d.media_type:'',media_url:d.media_url.trim(),options_json:JSON.stringify(options),correct_answer_json:correct===''?'':JSON.stringify(correct),explanation:d.explanation};
+  };
+  const loadQuestions=async()=>{B.questions=await api(pre(B.who)+'.assessment.questions',{assessment_id:B.id});};
+  const draftFromQuestion=q=>{
+    const d=newDraft(q.type);d.question_id=q.id;d.map_id=q.map_id||'';d.prompt=q.prompt||'';d.points=q.points||1;d.media_type=q.media_type||'';d.media_url=q.media_url||'';d.explanation=q.explanation||'';
+    const opts=Array.isArray(q.options)?q.options:[],ca=q.correct_answer;
+    const val=o=>String(o&&typeof o==='object'?(o.id!==undefined?o.id:o.value!==undefined?o.value:o.label):o);
+    const lab=o=>String(o&&typeof o==='object'?(o.label||o.text||val(o)):o);
+    if(q.type==='MCQ'||q.type==='MULTI_SELECT'){const set=(Array.isArray(ca)?ca:[ca]).map(x=>String(x).toLowerCase());d.opts=opts.map(o=>({label:lab(o),correct:set.includes(val(o).toLowerCase())}));while(d.opts.length<2)d.opts.push({label:'',correct:false});}
+    else if(q.type==='TRUE_FALSE')d.tf=String(ca).toUpperCase()==='FALSE'?'FALSE':'TRUE';
+    else if(q.type==='SHORT_ANSWER')d.answers=(Array.isArray(ca)?ca:[ca]).map(String);
+    else if(q.type==='MATCHING'){const m=(ca&&typeof ca==='object')?ca:{};d.pairs=opts.map(o=>({l:lab(o),r:String(m[val(o)]||'')}));while(d.pairs.length<2)d.pairs.push({l:'',r:''});}
+    return d;
+  };
+
+  /* ----- event delegation ----- */
+  document.addEventListener('click',async ev=>{
+    const el=ev.target.closest('[data-v44]');if(!el||!B.root||!B.root.contains(el))return;
+    const act=el.dataset.v44,i=+el.dataset.i;
+    try{
+      if(act==='new-asm')return openBuilder(null);
+      if(act==='edit-asm')return openBuilder(B.rows[i]);
+      if(act==='results')return App.openAssessmentResultsV2(el.dataset.id,B.who);
+      if(act==='back')return App.loadV2Assessments(B.who==='tutor');
+      if(act==='add-blk'){syncContents();B.contents.push({id:'C'+Date.now().toString(36),type:el.dataset.type,title:'',text:'',file_id:'',url:''});return renderContents();}
+      if(act==='rm-blk'){syncContents();B.contents.splice(i,1);return renderContents();}
+      if(act==='save-asm')return saveAssessment();
+      if(act==='add-opt'){syncDraft();const d=B.draft;if(d.type==='SHORT_ANSWER')d.answers.push('');else if(d.type==='MATCHING')d.pairs.push({l:'',r:''});else d.opts.push({label:'',correct:false});return rerenderOpts();}
+      if(act==='rm-opt'){syncDraft();const d=B.draft;if(d.type==='SHORT_ANSWER')d.answers.splice(i,1);else if(d.type==='MATCHING')d.pairs.splice(i,1);else d.opts.splice(i,1);return rerenderOpts();}
+      if(act==='edit-q'){B.draft=draftFromQuestion(B.questions[i]);renderQuestions();return $('v44QSection').scrollIntoView({behavior:'smooth'});}
+      if(act==='cancel-q'){B.draft=newDraft();return renderQuestions();}
+      if(act==='rm-q'){
+        const q=B.questions[i];if(!q||!q.map_id){toast('Soal ini tidak dapat dihapus.','error');return;}
+        if(!confirm('Hapus soal ini dari assessment?'))return;
+        await api(pre(B.who)+'.assessment.question.remove',{map_id:q.map_id});await loadQuestions();toast('Soal dihapus.');renderQuestions();return;
+      }
+      if(act==='save-q'){
+        const payload=buildQuestionPayload();el.disabled=true;
+        try{await api(pre(B.who)+'.assessment.question.save',payload);await loadQuestions();B.draft=newDraft(B.draft.type);toast('Soal tersimpan.');renderQuestions();}
+        finally{const b=$('v44SaveQ');if(b)b.disabled=false;}
+      }
+    }catch(e){toast(e.message,'error');}
+  });
+  document.addEventListener('change',async ev=>{
+    const t=ev.target;if(!B.root||!B.root.contains(t))return;
+    try{
+      if(t.id==='v44QType'){syncDraft();B.draft.type=t.value;return rerenderOpts();}
+      if(t.classList.contains('b-file')&&t.files[0]){
+        syncContents();const blk=t.closest('.v44-blk'),c=B.contents[+blk.dataset.i],st=blk.querySelector('.b-state');st.textContent='Mengunggah...';
+        try{const r=await uploadFile(t,c.type);c.file_id=r.file_id;c.src=r.src;c.url='';renderContents();toast('File berhasil diunggah.');}
+        catch(e){st.textContent='';toast(e.message,'error');t.value='';}
+      }
+      if(t.id==='v44QMFile'&&t.files[0]){
+        syncDraft();const kind=t.files[0].type.startsWith('audio')?'AUDIO':'IMAGE';
+        try{const r=await uploadFile(t,kind);B.draft.media_type=kind;B.draft.media_url=r.src;renderQuestions();toast('Media berhasil diunggah.');}
+        catch(e){toast(e.message,'error');t.value='';}
+      }
+    }catch(e){toast(e.message,'error');}
+  });
+
+  // Tampilan konten (teks/audio/gambar) + instruksi untuk siswa di atas soal.
+  App._v44ContentsHtml=function(a){
+    a=a||{};const list=a.contents||[];const desc=String(a.description||'').trim();
+    if(!desc&&!list.length)return '';
+    return `<section class="cgv-card v44-student-content">${desc?`<div class="v44-instr"><strong>Instruksi</strong><div class="v44-text">${esc(desc)}</div></div>`:''}${list.map(c=>`<div class="v44-student-blk">${c.title?`<h4>${esc(c.title)}</h4>`:''}${c.type==='TEXT'?`<div class="v44-text">${esc(c.text)}</div>`:c.type==='AUDIO'?`<audio controls controlsList="nodownload" src="${attr(c.src||c.url)}" style="width:100%"></audio>`:`<img class="v44-img" src="${attr(c.src||c.url)}" alt="${attr(c.title||'')}">`}</div>`).join('')}</section>`;
+  };
+})();
   </script>
 </body>
 </html>

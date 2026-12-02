@@ -317,7 +317,7 @@ function adminBatchAssignments_(token,filters) {
 
 function batchAssignmentClient_(ba,a,b) {
   return {batch_assignment_id:ba?ba.ID_Batch_Assignment:"",assignment_id:a.ID_Assignment,batch_id:ba?ba.ID_Batch:"",batch_name:b?b.Nama_Batch:"",
-    month:Number(a.Month_No||1),unlock_after_meeting:ba?Number(ba.Unlock_After_Meeting_No||0):0,unlock_date:ba?toClientDate_(ba.Unlock_Date):"",
+    month:Number(a.Month_No||1),deadline:toClientDate_(a.Due_Date),unlock_after_meeting:ba?Number(ba.Unlock_After_Meeting_No||0):0,unlock_date:ba?toClientDate_(ba.Unlock_Date):"",
     required:bool_(a.Required),status:ba?String(ba.Status||"ACTIVE"):"UNASSIGNED",unassigned:!ba,title:a.Judul,description:a.Deskripsi||""};
 }
 
@@ -333,6 +333,10 @@ function adminSaveBatchAssignment_(token,data) {
   require_(["ACTIVE","PLANNED","EXPIRED"].indexOf(status)>=0,"VALIDATION_ERROR","Status harus ACTIVE, PLANNED atau EXPIRED.");
   var unlockDate=String(data.unlock_date||"").trim();
   require_(!unlockDate||/^\d{4}-\d{2}-\d{2}$/.test(unlockDate),"VALIDATION_ERROR","Unlock date tidak valid.");
+  // V44: deadline assignment. Field tidak dikirim = deadline lama dipertahankan; dikirim kosong = tanpa deadline.
+  var deadlineSent=(data.deadline!==undefined&&data.deadline!==null), deadline=String(data.deadline||"").trim();
+  require_(!deadline||/^\d{4}-\d{2}-\d{2}$/.test(deadline),"VALIDATION_ERROR","Deadline tidak valid.");
+  require_(!deadline||!unlockDate||deadline>=unlockDate,"VALIDATION_ERROR","Deadline tidak boleh lebih awal dari unlock date.");
 
   var baId=String(data.batch_assignment_id||"").trim(), asId=String(data.assignment_id||"").trim();
   var existingBa=baId?findOne_("Batch_Assignment","ID_Batch_Assignment",baId):null;
@@ -344,7 +348,7 @@ function adminSaveBatchAssignment_(token,data) {
     if(shared) a=null;
   }
   var aObj={ID_Assignment:a?a.ID_Assignment:makeId_("ASS"),Judul:title,Deskripsi:String(data.description||""),Month_No:month,ID_Syllabus:a?String(a.ID_Syllabus||""):"",
-    Due_Date:a?String(a.Due_Date||""):"",Required:bool_(data.required),Status:"ACTIVE",Created_At:a?(a.Created_At||now_()):now_(),Updated_At:now_(),Created_By:a?(a.Created_By||ctx.userId):ctx.userId};
+    Due_Date:deadlineSent?deadline:(a?String(a.Due_Date||""):""),Required:bool_(data.required),Status:"ACTIVE",Created_At:a?(a.Created_At||now_()):now_(),Updated_At:now_(),Created_By:a?(a.Created_By||ctx.userId):ctx.userId};
   if(a) updateObject_("Data_Assignment","ID_Assignment",a.ID_Assignment,aObj); else appendObject_("Data_Assignment",aObj);
 
   var baObj={ID_Batch_Assignment:existingBa?existingBa.ID_Batch_Assignment:makeId_("BA"),ID_Batch:batch.ID_Batch,ID_Assignment:aObj.ID_Assignment,

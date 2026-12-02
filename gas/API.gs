@@ -126,6 +126,9 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="admin.achievement.save") return adminSaveAchievement_(sessionToken,data);
   if(action==="admin.achievement.award") return awardAchievement_(sessionToken,data);
   if(action==="admin.certificates") return adminCertificates_(sessionToken);
+  if(action==="admin.learningTopics") return adminLearningTopics_(sessionToken,data);
+  if(action==="admin.learningTopic.save") return adminSaveLearningTopic_(sessionToken,data);
+  if(action==="admin.learningTopic.delete") return adminDeleteLearningTopic_(sessionToken,data);
   if(action==="admin.certificate.eligibility") return adminCertificateEligibility_(sessionToken,data);
   if(action==="admin.certificate.generate") return adminGenerateCertificate_(sessionToken,data,"GENERATED");
   if(action==="admin.certificate.regenerate") return adminGenerateCertificate_(sessionToken,data,"REGENERATED");
@@ -182,6 +185,7 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="tutor.assessment.save") return tutorSaveAssessment_(sessionToken,data);
   if(action==="tutor.assessment.question.save") return tutorSaveAssessmentQuestion_(sessionToken,data);
   if(action==="tutor.assessment.questions") return tutorAssessmentQuestions_(sessionToken,data);
+  if(action==="tutor.assessment.question.remove") return tutorRemoveAssessmentQuestion_(sessionToken,data);
   if(action==="tutor.assessment.attempt.detail") return tutorAssessmentAttemptDetail_(sessionToken,data);
   if(action==="tutor.assessment.results") return tutorAssessmentResults_(sessionToken,data);
   if(action==="tutor.assessment.gradeEssay") return tutorAssessmentGradeEssay_(sessionToken,data);
@@ -234,6 +238,7 @@ function apiFormInternal_(action,form) {
   if(action==="student.assignment.submit") return submitAssignmentForm_(form);
   if(action==="student.payment.proof") return uploadPaymentProofForm_(form);
   if(action==="student.profile.photo") return saveStudentProfilePhoto_(form);
+  if(action==="assessment.media.upload") return assessmentMediaUploadForm_(form);
   throw apiError_("NOT_FOUND","Unknown form action: "+action);
 }
 
