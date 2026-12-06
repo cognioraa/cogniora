@@ -68,44 +68,71 @@ function authSession_(token) {
 function authLogout_(token) { revokeSession_(token); return {logged_out:true}; }
 
 function forgotPassword_(data) {
-  // V35: sistem otomatis membuat password sementara (di-hash) lalu mengirimkannya via email.
-  // Tanpa membuat folder (berbeda dari convert lead -> student).
-  var email=normalizeEmail_(data.email);
+  // Reset password memakai tautan bertoken (bukan password sementara).
+  // Password lama tidak diubah sebelum siswa benar-benar membuka tautan reset.
+  var email=normalizeEmail_(data&&data.email);
   require_(validEmail_(email),"VALIDATION_ERROR","Please enter a valid email.");
-  var generic={message:"If the account exists, a temporary password has been sent to the email address."};
+  var generic={message:"If the account exists, a password reset link has been sent to the email address."};
   if(!maxAttempts_("RESET:"+email,3600,5)) return generic;
+
   var student=findOne_("Data_Siswa","Email",email);
   if(!student || ["ACTIVE","INACTIVE"].indexOf(String(student.Status_Akun))<0) return generic;
 
-  var temp=randomPassword_(), salt=randomHex_(16);
-  var previous={Password_Hash:student.Password_Hash,Password_Salt:student.Password_Salt,Must_Change_Password:student.Must_Change_Password};
-  updateObject_("Data_Siswa","ID_Siswa",student.ID_Siswa,{Password_Hash:hashPassword_(temp,salt),Password_Salt:salt,Must_Change_Password:true,Updated_At:now_()});
+  var rawToken=randomHex_(48), tokenHash=sha256Hex_(rawToken), resetId=makeId_("RST");
+  var expiresAt=new Date(Date.now()+60*60*1000);
+  appendObject_("Password_Reset_Tokens",{
+    ID_Reset:resetId,
+    ID_Siswa:student.ID_Siswa,
+    Token_Hash:tokenHash,
+    Created_At:now_(),
+    Expires_At:expiresAt,
+    Used_At:"",
+    Status:"ACTIVE"
+  });
+
   try {
-    sendTemporaryPasswordEmail_(student,temp);
-    audit_({userId:student.ID_Siswa,role:"STUDENT"},"FORGOT_PASSWORD","Data_Siswa",student.ID_Siswa,"Temporary password emailed","SUCCESS");
+    sendResetEmail_(student,rawToken);
+    // Tautan lama hanya diganti setelah email baru berhasil dikirim.
+    sheetToObjects_("Password_Reset_Tokens").forEach(function(row){
+      if(row.ID_Siswa===student.ID_Siswa && row.ID_Reset!==resetId && row.Status==="ACTIVE"){
+        updateObject_("Password_Reset_Tokens","ID_Reset",row.ID_Reset,{Status:"REPLACED"});
+      }
+    });
+    audit_({userId:student.ID_Siswa,role:"STUDENT"},"FORGOT_PASSWORD","Password_Reset_Tokens",resetId,"Password reset link emailed","SUCCESS");
   } catch(mailErr) {
-    // Email gagal: kembalikan password lama agar siswa tidak terkunci.
-    try { updateObject_("Data_Siswa","ID_Siswa",student.ID_Siswa,{Password_Hash:previous.Password_Hash,Password_Salt:previous.Password_Salt,Must_Change_Password:previous.Must_Change_Password,Updated_At:now_()}); } catch(rollbackErr) {}
-    audit_({userId:student.ID_Siswa,role:"STUDENT"},"FORGOT_PASSWORD","Data_Siswa",student.ID_Siswa,String(mailErr&&mailErr.message||mailErr),"FAILED");
+    // Token yang emailnya gagal dikirim tidak boleh dipakai; password siswa tetap tidak berubah.
+    try { updateObject_("Password_Reset_Tokens","ID_Reset",resetId,{Status:"FAILED"}); } catch(tokenErr) {}
+    audit_({userId:student.ID_Siswa,role:"STUDENT"},"FORGOT_PASSWORD","Password_Reset_Tokens",resetId,String(mailErr&&mailErr.message||mailErr),"FAILED");
+    throw mailErr;
   }
   return generic;
 }
 
 function resetPassword_(data) {
-  var token=String(data.token||""), password=String(data.new_password||"");
+  var token=String(data&&data.token||""), password=String(data&&data.new_password||"");
   require_(token.length>=16&&password.length>=8,"VALIDATION_ERROR","Reset data is invalid.");
   var hash=sha256Hex_(token), rows=sheetToObjects_("Password_Reset_Tokens"), row=null;
   for(var i=0;i<rows.length;i++){
-    if(rows[i].Token_Hash===hash && rows[i].Status==="ACTIVE"){row=rows[i];break;}
+    if(String(rows[i].Token_Hash||"")===hash && String(rows[i].Status||"")==="ACTIVE"){row=rows[i];break;}
   }
-  require_(row,"AUTH_INVALID","Reset token is invalid or expired.");
+  require_(row,"AUTH_INVALID","Reset token is invalid or has already been used.");
   var exp=parseDateValue_(row.Expires_At);
-  require_(exp && exp.getTime()>Date.now(),"AUTH_EXPIRED","Reset token expired.");
+  if(!exp || exp.getTime()<=Date.now()){
+    updateObject_("Password_Reset_Tokens","ID_Reset",row.ID_Reset,{Status:"EXPIRED"});
+    throw apiError_("AUTH_EXPIRED","Reset token expired. Please request a new password reset link.");
+  }
   var student=findOne_("Data_Siswa","ID_Siswa",row.ID_Siswa);
   require_(student,"NOT_FOUND","Student not found.");
   var salt=randomHex_(16);
   updateObject_("Data_Siswa","ID_Siswa",student.ID_Siswa,{Password_Salt:salt,Password_Hash:hashPassword_(password,salt),Must_Change_Password:false,Updated_At:now_()});
   updateObject_("Password_Reset_Tokens","ID_Reset",row.ID_Reset,{Status:"USED",Used_At:now_()});
+  // Membatalkan tautan reset lain yang mungkin masih aktif untuk akun yang sama.
+  sheetToObjects_("Password_Reset_Tokens").forEach(function(other){
+    if(other.ID_Siswa===student.ID_Siswa && other.ID_Reset!==row.ID_Reset && other.Status==="ACTIVE"){
+      updateObject_("Password_Reset_Tokens","ID_Reset",other.ID_Reset,{Status:"REPLACED"});
+    }
+  });
+  audit_({userId:student.ID_Siswa,role:"STUDENT"},"RESET_PASSWORD","Data_Siswa",student.ID_Siswa,"Password reset through email link","SUCCESS");
   return {message:"Password reset successfully."};
 }
 

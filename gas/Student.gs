@@ -11,7 +11,8 @@ function studentDashboard_(token) {
   var upcoming=activeEnrollment?upcomingSchedule_(e,5):[];
   var recentAssignments=activeEnrollment?studentAssignments_(e,{limit:5,skip_ensure:true}):[];
   var payment=paymentSummary_(e);
-  var achievements=activeEnrollment?studentAchievements_(e):[];
+  // Achievement yang sudah diberikan tetap menjadi riwayat siswa, termasuk enrollment yang sudah selesai/nonaktif.
+  var achievements=studentAchievements_(e);
   var existingCert=findMany_("Data_Certificate","ID_Enrollment",e.ID_Enrollment)[0]||null;
   var cert=existingCert?{status:existingCert.Status,certificate:{id:existingCert.ID_Certificate,no:existingCert.No_Sertifikat,version:Number(existingCert.Version||1)}}:{status:"LOCKED"};
   var out={

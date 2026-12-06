@@ -411,6 +411,15 @@ const F = () => build(dir ? { dir } : {});
   check('T45d', 'Tabel Report membawa nama achievement bulan itu; bulan tersimpan di Month_No',
     rows.length === 1 && rows[0].achievements.join() === 'Month 1 Complete' && Number(f.call('sheetToObjects_', 'Student_Achievement')[0].Month_No) === 1,
     JSON.stringify(rows[0] && rows[0].achievements));
+  const studentProgress = f.call('studentProgressOverview_', f.tok.s1);
+  const monthOneAchievements = studentProgress.months.find(x => x.month === 1).achievements;
+  f.R('updateObject_("Data_Enrollment","ID_Enrollment","ENR1",{Status:"CANCELLED"})');
+  const historicalProgress = f.call('studentProgressOverview_', f.tok.s1);
+  const historyVisible = historicalProgress.months.find(x => x.month === 1).achievements;
+  check('T45d2', 'Achievement hasil assign langsung muncul di Student Progress dan tetap terlihat sebagai riwayat saat enrollment nonaktif',
+    monthOneAchievements.length === 1 && monthOneAchievements[0].name === 'Month 1 Complete' && historyVisible.length === 1 && historyVisible[0].name === 'Month 1 Complete',
+    JSON.stringify({ active: monthOneAchievements.map(x => x.name), historical: historyVisible.map(x => x.name) }));
+  f.R('updateObject_("Data_Enrollment","ID_Enrollment","ENR1",{Status:"ACTIVE"})');
 
   // T45e: revoke
   f.call('adminRevokeReportAchievement_', owner, { enrollment_id: 'ENR1', achievement_id: achId });
@@ -429,20 +438,39 @@ const F = () => build(dir ? { dir } : {});
     JSON.stringify({ l1: tList1.length, l2: tList2.length, other: tSaveOther.msg }));
 }
 
-// T45g-j: email (format, URL login, pencatatan, error jelas)
+// T45g-j: email (reset link bertoken, pencatatan, error jelas)
 {
   const f = F(); const sent = [];
   f.env.ctx.MailApp.sendEmail = o => { sent.push(o); };
   f.env.ctx.MailApp.getRemainingDailyQuota = () => 50;
   f.call('forgotPassword_', { email: 's1@x.com' });
   const m = sent[0] || { body: '', htmlBody: '' };
-  const labels = (m.body.match(/^[^\n:]+?(?= +: )/gm) || []);
-  const colonCols = m.body.split('\n').filter(l => / : /.test(l)).map(l => l.indexOf(' : '));
-  check('T45g', 'Email reset: semua titik dua segaris (teks) dan kolom label HTML berlebar tetap; ada tautan login',
-    sent.length === 1 && colonCols.length >= 3 && colonCols.every(c => c === colonCols[0]) && /width:160px/.test(m.htmlBody) && /href="https?:\/\//.test(m.htmlBody),
-    JSON.stringify({ cols: colonCols, labels }));
+  const linkMatch = m.body.match(/https?:\/\/[^\s]+page=reset-password&token=([A-Za-z0-9]+)/);
+  const rawToken = linkMatch && linkMatch[1];
+  const resetRows = f.call('sheetToObjects_', 'Password_Reset_Tokens');
+  const resetRow = resetRows[0] || {};
+  check('T45g', 'Forgot Password mengirim reset link bertoken 60 menit, bukan password sementara',
+    sent.length === 1 && !!rawToken && /RESET_PASSWORD|Temporary Password/.test(m.body) === false && /60 minutes/.test(m.body) && resetRow.Status === 'ACTIVE' && resetRow.Token_Hash === f.call('sha256Hex_', rawToken),
+    JSON.stringify({ subject: m.subject, link_found: !!rawToken, status: resetRow.Status }));
   const log = f.call('sheetToObjects_', 'Email_Log');
-  check('T45h', 'Pengiriman sukses tercatat di Email_Log (SENT, tipe RESET_PASSWORD)', log.length === 1 && log[0].Status === 'SENT' && log[0].Email_Type === 'RESET_PASSWORD' && Number(log[0].Quota_Remaining) === 49, JSON.stringify(log[0]));
+  check('T45h', 'Pengiriman reset link tercatat di Email_Log (SENT, tipe RESET_LINK)', log.length === 1 && log[0].Status === 'SENT' && log[0].Email_Type === 'RESET_LINK' && Number(log[0].Quota_Remaining) === 49, JSON.stringify(log[0]));
+  const reset = rawToken && f.call('resetPassword_', { token: rawToken, new_password: 'newstudentpass1' });
+  const student = f.call('findOne_', 'Data_Siswa', 'ID_Siswa', 'STU1');
+  check('T45h2', 'Token reset dapat dipakai sekali dan password baru tersimpan',
+    !!reset && f.call('passwordMatches_', student, 'newstudentpass1') && f.call('findOne_', 'Password_Reset_Tokens', 'ID_Reset', resetRow.ID_Reset).Status === 'USED',
+    JSON.stringify({ reset: !!reset, status: f.call('findOne_', 'Password_Reset_Tokens', 'ID_Reset', resetRow.ID_Reset).Status }));
+
+  // Email failure must be visible to the caller and must not change the student's password.
+  const fFail = F();
+  const beforeStudent = fFail.call('findOne_', 'Data_Siswa', 'ID_Siswa', 'STU1');
+  const beforeHash = beforeStudent.Password_Hash;
+  fFail.env.ctx.MailApp.sendEmail = () => { throw new Error('You do not have permission to call MailApp.sendEmail. Required permissions: https://www.googleapis.com/auth/script.send_mail'); };
+  const failedReset = fFail.try('forgotPassword_', { email: 's1@x.com' });
+  const failedToken = fFail.call('sheetToObjects_', 'Password_Reset_Tokens')[0] || {};
+  const failedLog = fFail.call('sheetToObjects_', 'Email_Log').filter(x => x.Status === 'FAILED');
+  check('T45h3', 'Email gagal dikembalikan ke frontend, token dinonaktifkan, dan password lama tidak berubah',
+    !failedReset.ok && /Izin kirim email belum diberikan/.test(failedReset.msg) && failedToken.Status === 'FAILED' && beforeHash === fFail.call('findOne_', 'Data_Siswa', 'ID_Siswa', 'STU1').Password_Hash && failedLog.length === 1,
+    failedReset.msg);
 
   // invoice: kolom titik dua sejajar antar blok & error terlihat
   const r = f.call('adminGenerateBatchInvoices_', f.tok.owner, { batch_id: 'BAT-A', billing_month: '2026-12', due_date: '2026-12-05' });

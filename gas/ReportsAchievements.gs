@@ -130,7 +130,8 @@ function studentProgressOverview_(token) {
   var batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch), max=batch?Math.max(1,Number(batch.Durasi_Bulan||1)):1, per=batch?Number(batch.Pertemuan_Per_Bulan||0):0;
   var active=(e.Status==="ACTIVE"||e.Status==="COMPLETED");
   var reports=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment);
-  var achs=active?studentAchievements_(e):[];
+  // Achievement adalah riwayat yang sudah diberikan; jangan sembunyikan hanya karena enrollment tidak lagi ACTIVE.
+  var achs=studentAchievements_(e);
   var info=doneScheduleMap_(e.ID_Batch), completed=active?completedMonths_(e):[];
   var months=[], sum=0, n=0, myMeetings=0;
   for(var m=1;m<=max;m++){

@@ -117,11 +117,14 @@ function sendWelcomeEmail_(student,temporaryPassword) {
 }
 
 function sendResetEmail_(student,rawToken) {
-  var base=getLoginUrl_(), sep=base.indexOf("?")>=0?"&":"?"; var link=base+sep+"page=reset-password&token="+encodeURIComponent(rawToken);
+  var base=String(getLoginUrl_()||"").trim();
+  require_(/^https:\/\//i.test(base),"CONFIGURATION_ERROR","Portal login URL belum dikonfigurasi. Atur COGNIORA_LOGIN_URL atau PORTAL_URL.");
+  var sep=base.indexOf("?")>=0?"&":"?";
+  var link=base+sep+"page=reset-password&token="+encodeURIComponent(rawToken);
   sendCogniEmail_(student.Email,"COGNIORA — Reset your password","Hello "+student.Nama_Lengkap+",",[
     "We received a request to reset your COGNIORA password.",
     "Reset your password here:",
-    {url:link},
+    {url:link,label:"Reset Password"},
     "This link expires in 60 minutes and can only be used once.",
     "If you did not request this, you can ignore this email.",
     {sig:["COGNIORA"]}
