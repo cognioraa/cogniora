@@ -2036,13 +2036,14 @@ tr.row-processing{background:#fff8e6!important;outline:2px solid #f3d27a;outline
       <div class="nav-group">
         <div class="nav-label">Management</div>
         <button class="side-link active" data-admin-route="overview"><i class="bi bi-grid-1x2"></i>Overview</button>
-        <button class="side-link" data-admin-route="leads"><i class="bi bi-person-lines-fill"></i>Leads</button>
-        <button class="side-link" data-admin-route="batches"><i class="bi bi-people"></i>Batches</button>
-        <button class="side-link" data-admin-route="students"><i class="bi bi-person-badge"></i>Students</button>
-        <button class="side-link" data-admin-route="materials"><i class="bi bi-journal-text"></i>Materials</button>
-        <button class="side-link" data-admin-route="assignments"><i class="bi bi-clipboard-check"></i>Assignments</button>
-        <button class="side-link" data-admin-route="payments"><i class="bi bi-credit-card"></i>Payments</button>
         <button class="side-link" data-admin-route="schedule"><i class="bi bi-calendar3"></i>Schedule</button>
+        <button class="side-link" data-admin-route="students"><i class="bi bi-person-badge"></i>Students</button>
+        <button class="side-link" data-admin-route="payments"><i class="bi bi-credit-card"></i>Payments</button>
+        <button class="side-link" data-admin-route="assignments"><i class="bi bi-clipboard-check"></i>Assignments</button>
+        <button class="side-link" data-admin-route="materials"><i class="bi bi-journal-text"></i>Materials</button>
+        <button class="side-link" data-admin-route="assessments-v2"><i class="bi bi-ui-checks"></i>Assessments</button>
+        <button class="side-link" data-admin-route="batches"><i class="bi bi-people"></i>Batches</button>
+        <button class="side-link" data-admin-route="leads"><i class="bi bi-person-lines-fill"></i>Leads</button>
         <button class="side-link" data-admin-route="reports"><i class="bi bi-bar-chart-line"></i>Reports</button>
         <button class="side-link" data-admin-route="certificates"><i class="bi bi-award"></i>Certificates</button>
       </div>
@@ -3476,21 +3477,6 @@ App.openBatchForm = function(row=null){
   const _v35Init=App.init;
   App.init=function(){const r=_v35Init.apply(this,arguments);setTimeout(()=>{try{this.ensureLoginHelp()}catch(e){}},50);return r;};
 
-  App.openForgotPassword=async function(){
-    this.modalLocked=false;this.modalTitle('Forgot password');
-    this.modalBody(`<form id="forgotForm"><p class="muted">Masukkan email akun Cogniora Anda. Jika terdaftar, sistem akan membuat <strong>password sementara</strong> dan mengirimkannya ke email tersebut. Anda akan diminta menggantinya setelah login.</p><div class="form-group"><label>Email</label><input class="input" type="email" name="email" required autocomplete="email"></div><button class="btn btn-primary" type="submit" id="forgotSubmit">Kirim password sementara</button></form>`);
-    this.openModal();
-    document.getElementById('forgotForm').addEventListener('submit',async e=>{
-      e.preventDefault();const f=e.currentTarget,b=document.getElementById('forgotSubmit');
-      if(b){b.disabled=true;b.textContent='Mengirim...';}
-      try{
-        const r=await this.call('auth.forgotPassword',Object.fromEntries(new FormData(f).entries()));
-        if(!r.success)throw new Error(this.friendlyError?this.friendlyError(r):r.message);
-        this.closeModal();this.toast('Jika email terdaftar, password sementara sudah dikirim. Cek inbox atau folder spam.','success');
-      }catch(err){this.toast(err.message||'Gagal memproses permintaan.','error');if(b){b.disabled=false;b.textContent='Kirim password sementara';}}
-    });
-  };
-
   /* ---------- #1/#2 Learning Sources sub panel (portal di <body>) ---------- */
   const mqBottom=window.matchMedia('(max-width:767px), (min-width:768px) and (max-width:1199px) and (orientation:portrait)');
   const mqSmall=window.matchMedia('(max-width:1199px)');
@@ -4269,13 +4255,13 @@ App.openBatchForm = function(row=null){
   function injectStructure(){
     const studentGroup=document.querySelector('#sidebar .nav-group');
     if(studentGroup&&!panel('view-programs')){
-      studentGroup.insertAdjacentHTML('beforeend',`<button class="side-link" data-route="#assessments"><i class="bi bi-ui-checks-grid"></i>Practice</button>`);
+      {const pr=`<button class="side-link" data-route="#assessments"><i class="bi bi-ui-checks-grid"></i>Practice</button>`,asg=studentGroup.querySelector('[data-route="#assignments"]');asg?asg.insertAdjacentHTML('afterend',pr):studentGroup.insertAdjacentHTML('beforeend',pr);}
       panel('view-profile')?.insertAdjacentHTML('afterend',`<section id="view-programs" class="view"></section><section id="view-assessments" class="view"></section>`);
     }
     const oldAdminGroup=document.querySelector('#adminSidebar .nav-group');
     if(oldAdminGroup&&!panel('admin-view-tutors')){
-      oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-owner-nav" data-owner-only><div class="nav-label">Business & Analytics</div><button class="side-link" data-admin-route="tutors"><i class="bi bi-person-video3"></i>Tutors</button><button class="side-link" data-admin-route="package-credits"><i class="bi bi-ticket-perforated"></i>Package Credits</button><button class="side-link" data-admin-route="assessments-v2"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="lesson-reports-v2"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="expenses-v2"><i class="bi bi-wallet"></i>Expenses</button><button class="side-link" data-admin-route="exports-v2"><i class="bi bi-file-earmark-arrow-down"></i>Report Center</button></div>
-      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="tutor-monthly"><i class="bi bi-award"></i>Monthly Reports</button></div>`);
+      oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-owner-nav" data-owner-only><div class="nav-label">Business & Analytics</div><button class="side-link" data-admin-route="lesson-reports-v2"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="expenses-v2"><i class="bi bi-wallet"></i>Expenses</button><button class="side-link" data-admin-route="exports-v2"><i class="bi bi-file-earmark-arrow-down"></i>Report Center</button><button class="side-link" data-admin-route="tutors"><i class="bi bi-person-video3"></i>Tutors</button><button class="side-link" data-admin-route="package-credits"><i class="bi bi-ticket-perforated"></i>Package Credits</button></div>
+      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-monthly"><i class="bi bi-award"></i>Monthly Reports</button></div>`);
       oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-account-nav"><button class="side-link" onclick="App.openAdminPasswordV2()"><i class="bi bi-key"></i>Change Password</button></div>`);
       const main=document.querySelector('#adminShell .admin-main');
       main?.insertAdjacentHTML('beforeend',[

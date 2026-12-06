@@ -88,12 +88,28 @@ function logEmail_(to,subject,type,status,error,quota) {
   } catch(e) { /* pencatatan tidak boleh menggagalkan pengiriman */ }
 }
 
+// V46: MailApp memotong kuota harian tetapi TIDAK menyimpan salinan di folder Sent akun pengirim, sehingga email tampak
+// "tidak terkirim" walau kuota berkurang. GmailApp mengirim lewat akun yang sama (kuota sama) dan salinannya muncul di Sent.
+// Bila scope Gmail belum disetujui, otomatis kembali ke MailApp (perilaku lama); galat lain (mis. kuota) tetap dilempar.
+function deliverEmail_(to,subject,m) {
+  if(typeof GmailApp!=="undefined") {
+    try {
+      GmailApp.sendEmail(to,subject,m.text,{htmlBody:m.html,name:"COGNIORA"});
+      return "GmailApp";
+    } catch(gErr) {
+      if(!/permission|authori[sz]|scope|not authorized|access denied/i.test(String(gErr&&gErr.message||gErr))) throw gErr;
+    }
+  }
+  MailApp.sendEmail({to:to,subject:subject,body:m.text,htmlBody:m.html,name:"COGNIORA"});
+  return "MailApp";
+}
+
 function sendCogniEmail_(to,subject,greeting,blocks,type) {
   var m=composeEmail_(greeting,blocks), quota=null;
   try {
     try { quota=MailApp.getRemainingDailyQuota(); } catch(qe) { quota=null; }
     if(quota!==null && quota<1) throw new Error("Daily email quota exceeded");
-    MailApp.sendEmail({to:to,subject:subject,body:m.text,htmlBody:m.html,name:"COGNIORA"});
+    deliverEmail_(to,subject,m);
   } catch(err) {
     var msg=emailErrorMessage_(err);
     logEmail_(to,subject,type,"FAILED",msg,quota);
