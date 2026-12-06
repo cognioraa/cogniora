@@ -10,6 +10,15 @@ function getConfig() {
   return { gasUrl, apiKey };
 }
 
+// URL portal untuk tautan di email (reset password, invoice). Tidak diambil dari header request agar tidak bisa dipalsukan.
+// Prioritas: env PORTAL_URL (domain kustom) -> VERCEL_PROJECT_PRODUCTION_URL (disediakan Vercel).
+function getPortalUrl() {
+  const explicit = String(process.env.PORTAL_URL || "").trim().replace(/\/+$/, "");
+  if (/^https:\/\/[^\s"'<>]+$/i.test(explicit)) return explicit;
+  const host = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  return /^[a-z0-9.-]+$/i.test(host) ? "https://" + host : "";
+}
+
 function getMissingEnv(config) {
   const missing = [];
   if (!config.gasUrl) missing.push(GAS_URL_ENV);
@@ -95,7 +104,7 @@ module.exports = async function handler(req, res) {
     const upstream = await fetch(config.gasUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ action, data, session_token: sessionToken, api_key: config.apiKey }),
+      body: JSON.stringify({ action, data, session_token: sessionToken, api_key: config.apiKey, portal_url: getPortalUrl() }),
       redirect: "follow"
     });
     const raw = await upstream.text();

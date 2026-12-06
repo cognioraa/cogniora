@@ -243,7 +243,7 @@ function adminGenerateBatchInvoices_(token, data) {
   }
 
   // V38: kirim email invoice ke siswa (di luar lock; kegagalan email tidak membatalkan invoice).
-  var emailSent = 0, emailFailed = 0;
+  var emailSent = 0, emailFailed = 0, emailError = "";
   if (data.send_email !== false) {
     toEmail.forEach(function (x) {
       try {
@@ -252,12 +252,14 @@ function adminGenerateBatchInvoices_(token, data) {
         emailSent++;
       } catch (mailErr) {
         emailFailed++;
+        if (!emailError) emailError = String(mailErr && mailErr.message || mailErr);
         try { audit_(ctx, "INVOICE_EMAIL", "Data_Invoice", x.invoice.ID_Invoice, String(mailErr && mailErr.message || mailErr), "FAILED"); } catch (a) {}
       }
     });
   }
   summary.email_sent_count = emailSent;
   summary.email_failed_count = emailFailed;
+  summary.email_error = emailError; // V45: alasan gagal kirim email ditampilkan ke admin, bukan hanya jumlahnya.
   return summary;
 }
 

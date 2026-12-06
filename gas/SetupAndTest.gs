@@ -207,3 +207,28 @@ function diagnoseLogin(email,password) {
   Logger.log(JSON.stringify(out,null,2));
   return out;
 }
+
+
+// ===================== V45: DIAGNOSA & IZIN EMAIL =====================
+// Jalankan SEKALI dari editor Apps Script (pilih fungsi authorizeEmail > Run). Fungsi ini:
+//  1) memicu dialog izin "kirim email" (scope script.send_mail) bila belum diberikan,
+//  2) mengirim email uji ke email Owner (atau ke alamat yang diberikan),
+//  3) menulis hasilnya (SENT / FAILED + alasan) ke sheet Email_Log dan Logger.
+// Setelah itu: Deploy > Manage deployments > Edit > Version: "New version" > Deploy, agar Web App memakai izin baru.
+function authorizeEmail(toEmail) {
+  ensureAllSheets_();
+  var to=String(toEmail||"").trim();
+  if(!to) {
+    var owner=sheetToObjects_("Data_Admin").filter(function(a){return a.Role==="OWNER"&&a.Status==="ACTIVE";})[0];
+    to=owner?String(owner.Email||""):"";
+  }
+  if(!validEmail_(to)) throw new Error("Isi alamat email: authorizeEmail('email@anda.com'), atau pastikan ada Owner aktif.");
+  var quota=null; try { quota=MailApp.getRemainingDailyQuota(); } catch(e) {}
+  sendCogniEmail_(to,"COGNIORA — Email test","Hello,",[
+    {p:["This is a test email from your COGNIORA backend.","If you can read this, password reset and invoice emails can be sent."]},
+    {rows:[["Recipient",to],["Remaining daily quota",quota===null?"unknown":String(quota)],["Login URL",getLoginUrl_(),{link:true}]]},
+    {sig:COGNIORA_SIGNATURE}
+  ],"TEST");
+  Logger.log("Email uji terkirim ke "+to+". Sisa kuota harian: "+quota);
+  return {sent:true,to:to,quota_remaining:quota};
+}

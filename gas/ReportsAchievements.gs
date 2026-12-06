@@ -21,10 +21,27 @@ function adminReports_(token,filters) {
   assertAdmin_(getAuthContext_(token,"ADMIN"));
   var rows=sheetToObjects_("Data_Report");
   if(filters&&filters.enrollment_id) rows=rows.filter(function(x){return x.ID_Enrollment===filters.enrollment_id;});
+  var achMap=achievementNamesByEnrollmentMonth_();
   return rows.map(function(x){
-    var e=findOne_("Data_Enrollment","ID_Enrollment",x.ID_Enrollment),s=e&&findOne_("Data_Siswa","ID_Siswa",e.ID_Siswa);
-    return {id:x.ID_Report,enrollment_id:x.ID_Enrollment,student_id:s&&s.ID_Siswa,student_name:s&&s.Nama_Lengkap,month:Number(x.Month_No||0),scores:{listening:Number(x.Listening||0),speaking:Number(x.Speaking||0),reading:Number(x.Reading||0),writing:Number(x.Writing||0),grammar:Number(x.Grammar||0)},average:Number(x.Average||0),feedback:{listening:x.Listening_Feedback||"",speaking:x.Speaking_Feedback||"",reading:x.Reading_Feedback||"",writing:x.Writing_Feedback||"",grammar:x.Grammar_Feedback||""},general_feedback:x.General_Feedback||""};
+    var e=findOne_("Data_Enrollment","ID_Enrollment",x.ID_Enrollment),s=e&&findOne_("Data_Siswa","ID_Siswa",e.ID_Siswa),b=e&&findOne_("Data_Batch","ID_Batch",e.ID_Batch);
+    var mo=Number(x.Month_No||0);
+    return {id:x.ID_Report,enrollment_id:x.ID_Enrollment,student_id:s&&s.ID_Siswa,student_name:s&&s.Nama_Lengkap,batch_id:e&&e.ID_Batch,batch_name:b&&b.Nama_Batch,month:mo,scores:{listening:Number(x.Listening||0),speaking:Number(x.Speaking||0),reading:Number(x.Reading||0),writing:Number(x.Writing||0),grammar:Number(x.Grammar||0)},average:Number(x.Average||0),feedback:{listening:x.Listening_Feedback||"",speaking:x.Speaking_Feedback||"",reading:x.Reading_Feedback||"",writing:x.Writing_Feedback||"",grammar:x.Grammar_Feedback||""},general_feedback:x.General_Feedback||"",achievements:(achMap[x.ID_Enrollment]&&achMap[x.ID_Enrollment][mo])||[]};
   });
+}
+
+// V45: {ID_Enrollment: {bulan: [nama achievement]}} untuk kolom Achievements di tabel Report.
+function achievementNamesByEnrollmentMonth_() {
+  var out={}, defs={}, schedByBatch={}, enrolls={};
+  sheetToObjects_("Data_Achievement").forEach(function(a){defs[a.ID_Achievement]=a;});
+  sheetToObjects_("Data_Enrollment").forEach(function(e){enrolls[e.ID_Enrollment]=e;});
+  sheetToObjects_("Student_Achievement").forEach(function(sa){
+    var a=defs[sa.ID_Achievement], e=enrolls[sa.ID_Enrollment]; if(!a||!e) return;
+    if(!schedByBatch[e.ID_Batch]) schedByBatch[e.ID_Batch]=findMany_("Data_Schedule","ID_Batch",e.ID_Batch).filter(function(x){return String(x.Status)!=="CANCELLED";}).sort(function(p,q){return String(p.Tanggal).localeCompare(String(q.Tanggal));});
+    var m=achievementMonth_(sa,a,schedByBatch[e.ID_Batch]);
+    (out[sa.ID_Enrollment]=out[sa.ID_Enrollment]||{});
+    (out[sa.ID_Enrollment][m]=out[sa.ID_Enrollment][m]||[]).push(a.Nama_Achievement);
+  });
+  return out;
 }
 
 function adminSaveReport_(token,data) {
@@ -78,6 +95,8 @@ function studentAchievements_(e) {
 // Bulan achievement: untuk achievement otomatis "MONTH_COMPLETED" memakai nilai requirement;
 // selain itu dihitung dari pertemuan terakhir yang tanggalnya <= tanggal achievement diberikan.
 function achievementMonth_(sa,a,schedules) {
+  // V45: achievement yang di-assign dari Report menyimpan bulannya sendiri (Month_No).
+  if(sa && Number(sa.Month_No)>0) return Number(sa.Month_No);
   if(a && String(a.Requirement_Type)==="MONTH_COMPLETED" && Number(a.Requirement_Value)>0) return Number(a.Requirement_Value);
   var d=toClientDate_(sa.Awarded_At), month=0;
   (schedules||[]).forEach(function(s){ if(d && String(s.Tanggal)<=d) month=Number(s.Month_No||0)||month; });
@@ -143,7 +162,7 @@ function awardAchievement_(token,data) {
   require_(e&&a,"NOT_FOUND","Enrollment or achievement not found.");
   require_(String(a.ID_Batch||"")===String(e.ID_Batch),"VALIDATION_ERROR","This achievement belongs to a different batch.");
   if(findMany_("Student_Achievement","ID_Enrollment",e.ID_Enrollment).some(function(x){return x.ID_Achievement===a.ID_Achievement;})) return {already_awarded:true};
-  var row={ID_Student_Achievement:makeId_("SACH"),ID_Enrollment:e.ID_Enrollment,ID_Achievement:a.ID_Achievement,Awarded_At:now_(),Awarded_By:ctx.userId,Source:"MANUAL",Note:String(data.note||"")};
+  var row={ID_Student_Achievement:makeId_("SACH"),ID_Enrollment:e.ID_Enrollment,ID_Achievement:a.ID_Achievement,Awarded_At:now_(),Awarded_By:ctx.userId,Source:"MANUAL",Note:String(data.note||""),Month_No:Number(data.month)>0?Number(data.month):""};
   appendObject_("Student_Achievement",row); invalidateStudentDashboardCache_(e.ID_Siswa); return {awarded:true};
 }
 
@@ -166,7 +185,8 @@ function recalculateEnrollmentState_(enrollmentId) {
   var status=e.Status, completionStatus=completed.length>=max?"COMPLETED":"IN_PROGRESS";
   if(status!=="CANCELLED" && completed.length>=max) status="COMPLETED";
   updateObject_("Data_Enrollment","ID_Enrollment",e.ID_Enrollment,{Status:status,Current_Month:currentMonth,Current_Meeting:currentMeeting,Completion_Status:completionStatus,Updated_At:now_()});
-  autoAwardMonthAchievements_(findOne_("Data_Enrollment","ID_Enrollment",e.ID_Enrollment));
+  // V45: achievement TIDAK lagi diberikan otomatis. Admin/tutor meng-assign dari menu Report setelah nilai bulan itu diinput
+  // (lihat assignReportAchievement_). autoAwardMonthAchievements_ dibiarkan ada tetapi tidak dipanggil.
 }
 
 function completedMonths_(e) {
@@ -254,3 +274,63 @@ function studentReportMonthsByEnrollment_(e) {
   for(var m=1;m<=max;m++){ var r=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment).filter(function(x){return Number(x.Month_No)===m;})[0]; out.push({month:m,label:monthLabel_(m),average:r?Number(r.Average||0):null});}
   return out;
 }
+
+// ===================== V45: ACHIEVEMENT DI-ASSIGN DARI REPORT =====================
+// Alur: admin/tutor input nilai bulanan (Report) -> pilih achievement untuk bulan tersebut -> Assign.
+// Owner memakai aksi admin.report.achievement*, tutor memakai tutor.report.achievement* (dibatasi ke batch yang diampu).
+
+function reportEnrollmentForCtx_(ctx,enrollmentId) {
+  var e=findOne_("Data_Enrollment","ID_Enrollment",String(enrollmentId||""));
+  require_(e,"NOT_FOUND","Enrollment not found.");
+  if(!ctx||ctx.role!=="OWNER") requireTutorBatch_(ctx,e.ID_Batch);
+  return e;
+}
+
+function reportMonthFor_(e,month) {
+  var batch=findOne_("Data_Batch","ID_Batch",e.ID_Batch), max=batch?Math.max(1,Number(batch.Durasi_Bulan||1)):1, m=Math.floor(Number(month||0));
+  require_(m>=1&&m<=max,"VALIDATION_ERROR","Month harus antara 1 dan "+max+".");
+  return m;
+}
+
+function reportAchievementOptions_(ctx,data) {
+  var e=reportEnrollmentForCtx_(ctx,data&&data.enrollment_id), m=reportMonthFor_(e,data&&data.month);
+  var hasReport=findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment).some(function(x){return Number(x.Month_No)===m;});
+  var student=findOne_("Data_Siswa","ID_Siswa",e.ID_Siswa);
+  var schedules=findMany_("Data_Schedule","ID_Batch",e.ID_Batch).filter(function(x){return String(x.Status)!=="CANCELLED";}).sort(function(a,b){return String(a.Tanggal).localeCompare(String(b.Tanggal));});
+  var given=findMany_("Student_Achievement","ID_Enrollment",e.ID_Enrollment);
+  var items=sheetToObjects_("Data_Achievement").filter(function(a){return a.Status==="ACTIVE"&&String(a.ID_Batch||"")===String(e.ID_Batch);}).map(function(a){
+    var sa=given.filter(function(x){return x.ID_Achievement===a.ID_Achievement;})[0];
+    return {id:a.ID_Achievement,name:a.Nama_Achievement,description:a.Description||"",type:a.Type,requirement_type:a.Requirement_Type||"",requirement_value:a.Requirement_Value||"",
+      suggested:String(a.Requirement_Type)==="MONTH_COMPLETED"&&Number(a.Requirement_Value)===m,
+      awarded:!!sa,awarded_month:sa?achievementMonth_(sa,a,schedules):null};
+  });
+  return {enrollment_id:e.ID_Enrollment,student_name:student&&student.Nama_Lengkap,month:m,has_report:hasReport,month_completed:completedMonths_(e).indexOf(m)>=0,achievements:items};
+}
+
+function assignReportAchievement_(ctx,data) {
+  var e=reportEnrollmentForCtx_(ctx,data&&data.enrollment_id), m=reportMonthFor_(e,data&&data.month);
+  var a=findOne_("Data_Achievement","ID_Achievement",String(data&&data.achievement_id||""));
+  require_(a&&a.Status==="ACTIVE","NOT_FOUND","Achievement tidak ditemukan atau tidak aktif.");
+  require_(String(a.ID_Batch||"")===String(e.ID_Batch),"VALIDATION_ERROR","Achievement ini milik batch lain.");
+  require_(findMany_("Data_Report","ID_Enrollment",e.ID_Enrollment).some(function(x){return Number(x.Month_No)===m;}),"VALIDATION_ERROR","Input nilai Month "+m+" terlebih dahulu sebelum memberikan achievement.");
+  var dup=findMany_("Student_Achievement","ID_Enrollment",e.ID_Enrollment).filter(function(x){return x.ID_Achievement===a.ID_Achievement;})[0];
+  if(dup) return {already_awarded:true,month:achievementMonth_(dup,a,[])};
+  appendObject_("Student_Achievement",{ID_Student_Achievement:makeId_("SACH"),ID_Enrollment:e.ID_Enrollment,ID_Achievement:a.ID_Achievement,Awarded_At:now_(),Awarded_By:ctx.userId,Source:"MANUAL",Note:String(data.note||"Assigned from Month "+m+" report."),Month_No:m});
+  audit_(ctx,"ASSIGN_ACHIEVEMENT","Student_Achievement",e.ID_Enrollment,a.Nama_Achievement+" | Month "+m,"SUCCESS");
+  invalidateStudentDashboardCache_(e.ID_Siswa);
+  return {awarded:true,month:m};
+}
+
+function revokeReportAchievement_(ctx,data) {
+  var e=reportEnrollmentForCtx_(ctx,data&&data.enrollment_id), aid=String(data&&data.achievement_id||"");
+  var row=findMany_("Student_Achievement","ID_Enrollment",e.ID_Enrollment).filter(function(x){return x.ID_Achievement===aid;})[0];
+  require_(row,"NOT_FOUND","Achievement belum diberikan kepada siswa ini.");
+  deleteById_("Student_Achievement","ID_Student_Achievement",row.ID_Student_Achievement);
+  audit_(ctx,"REVOKE_ACHIEVEMENT","Student_Achievement",e.ID_Enrollment,aid,"SUCCESS");
+  invalidateStudentDashboardCache_(e.ID_Siswa);
+  return {revoked:true};
+}
+
+function adminReportAchievements_(token,data) { var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx); return reportAchievementOptions_(ctx,data); }
+function adminAssignReportAchievement_(token,data) { var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx); return assignReportAchievement_(ctx,data); }
+function adminRevokeReportAchievement_(token,data) { var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx); return revokeReportAchievement_(ctx,data); }

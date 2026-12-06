@@ -2628,7 +2628,7 @@ App.openBatchForm = function(row=null){
     "public.leads.create":true,
     "admin.batch.save":true,"admin.batch.delete":true,"admin.batch.syllabus":true,"admin.material.save":true,"admin.material.assign":true,"admin.material.assignMultiple":true,
     "admin.assignment.save":true,"admin.assignment.assign":true,"admin.assignment.review":true,"admin.schedule.save":true,"admin.schedule.delete":true,
-    "admin.attendance.save":true,"admin.payment.approve":true,"admin.payment.reject":true,"admin.invoice.save":true,"admin.report.save":true,
+    "admin.attendance.save":true,"admin.payment.approve":true,"admin.payment.reject":true,"admin.invoice.save":true,"admin.report.save":true,"admin.student.update":true,
     "admin.achievement.save":true,"admin.achievement.award":true,"admin.certificate.generate":true,"admin.certificate.regenerate":true,
     "admin.certificate.reissue":true,"admin.certificate.revoke":true,"admin.testimonial.save":true,"admin.program.save":true,"admin.package.save":true,"admin.syllabus.save":true,"admin.syllabus.delete":true,
     "admin.terms.save":true,"admin.landing.save":true,"student.material.complete":true,"student.assignments.submit":true,"student.payments.proof":true,
@@ -3262,7 +3262,7 @@ App.openBatchForm = function(row=null){
   // ---- Achievement is batch-specific ----
   App.loadAdminAchievements=async function(){
     this.renderAdminLoading('admin-view-achievements');
-    try{const [ar,br]=await Promise.all([this.call('admin.achievements',{},this.adminToken),this.call('admin.batches',{},this.adminToken)]);if(!ar.success)throw new Error(this.friendlyError(ar));this.adminData.achievements=ar.data||[];if(br.success)this.adminData.batches=br.data||this.adminData.batches||[];document.getElementById('admin-view-achievements').innerHTML=`<div class="admin-panel"><div class="admin-panel-head"><div><h2>Achievements</h2><p>Setiap achievement terikat ke satu batch.</p></div><button class="btn btn-primary" onclick="App.openAchievementForm()">Add Achievement</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Batch</th><th>Type</th><th>Requirement</th><th>Status</th></tr></thead><tbody>${this.adminData.achievements.map(x=>`<tr><td><strong>${this.escape(x.name)}</strong><div class="muted wrap-cell">${this.escape(x.description||'')}</div></td><td>${this.escape(x.batch_name||x.batch_id||'-')}</td><td>${this.escape(x.type||'-')}</td><td>${this.escape(x.requirement_type||'-')} ${this.escape(x.requirement_value||'')}</td><td>${this.escape(x.status||'ACTIVE')}</td></tr>`).join('')||'<tr><td colspan="5"><div class="admin-empty">No item match.</div></td></tr>'}</tbody></table></div></div>`;}
+    try{const [ar,br]=await Promise.all([this.call('admin.achievements',{},this.adminToken),this.call('admin.batches',{},this.adminToken)]);if(!ar.success)throw new Error(this.friendlyError(ar));this.adminData.achievements=ar.data||[];if(br.success)this.adminData.batches=br.data||this.adminData.batches||[];document.getElementById('admin-view-achievements').innerHTML=`<div class="admin-panel"><div class="admin-panel-head"><div><h2>Achievements</h2><p>Setiap achievement terikat ke satu batch. Achievement diberikan oleh admin/tutor dari menu Reports setelah nilai bulanan diinput.</p></div><button class="btn btn-primary" onclick="App.openAchievementForm()">Add Achievement</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Batch</th><th>Type</th><th>Requirement</th><th>Status</th></tr></thead><tbody>${this.adminData.achievements.map(x=>`<tr><td><strong>${this.escape(x.name)}</strong><div class="muted wrap-cell">${this.escape(x.description||'')}</div></td><td>${this.escape(x.batch_name||x.batch_id||'-')}</td><td>${this.escape(x.type||'-')}</td><td>${this.escape(x.requirement_type||'-')} ${this.escape(x.requirement_value||'')}</td><td>${this.escape(x.status||'ACTIVE')}</td></tr>`).join('')||'<tr><td colspan="5"><div class="admin-empty">No item match.</div></td></tr>'}</tbody></table></div></div>`;}
     catch(e){this.showAdminError('admin-view-achievements',e)}
   };
   App.openAchievementForm=async function(row=null){
@@ -3383,7 +3383,7 @@ App.openBatchForm = function(row=null){
   App.renderV34InvoiceRows=function(rows){
     const body=document.getElementById('invoiceTableBodyV34');if(!body)return;
     if(!rows?.length){body.innerHTML='<tr><td colspan="9"><div class="admin-empty">No item match.</div></td></tr>';return;}
-    body.innerHTML=rows.map(x=>`<tr><td><strong>${this.escape(x.student_name||'-')}</strong><div class="muted">${this.escape(x.student_id||'')}</div></td><td>${this.escape(x.batch_name||'-')}<div class="muted">${this.escape(x.program_name||'')}</div></td><td>${this.escape(monthLabel(x.billing_month))}</td><td>${this.rupiah(x.original_amount)}</td><td>${x.discount_percent?`${x.discount_percent}%<div class="muted">-${this.rupiah(x.discount_amount)}</div>`:'-'}</td><td><strong>${this.rupiah(x.final_amount)}</strong></td><td>${this.escape(x.referral_code||'-')}</td><td>${this.escape(x.due_date||'-')}</td><td>${this.escape(x.status||'-')}</td></tr>`).join('');
+    body.innerHTML=rows.map(x=>`<tr><td><strong>${this.escape(x.student_name||'-')}</strong><div class="muted">${this.escape(x.student_id||'')}</div></td><td>${this.escape(x.batch_name||'-')}<div class="muted">${this.escape(x.program_name||'')}</div></td><td>${this.escape(monthLabel(x.billing_month))}</td><td>${this.rupiah(x.original_amount)}</td><td>${x.discount_percent?`${x.discount_percent}%<div class="muted">-${this.rupiah(x.discount_amount)}</div>`:'-'}</td><td><strong>${this.rupiah(x.final_amount)}</strong></td><td>${this.escape(x.referral_code||'-')}</td><td>${this.escape(x.due_date||'-')}</td><td>${this.escape(x.status||'-')}${/^(PAID|CANCELLED)$/.test(String(x.status||'').toUpperCase())?'':`<div style="margin-top:4px"><button class="btn btn-light" type="button" onclick="App.resendInvoiceEmailV45('${this.escapeAttr(x.id)}')"><i class="bi bi-envelope"></i> Kirim ulang email</button></div>`}</td></tr>`).join('');
   };
 
   App.loadAdminInvoices=async function(){
@@ -3654,7 +3654,7 @@ App.openBatchForm = function(row=null){
           if(!r.success)throw new Error(this.friendlyError(r));
           this.invalidateCache('admin.invoices');this.clearPanelReady();
           const errN=r.data?.error_count||0;
-          const mailFail=r.data?.email_failed_count||0;this.toast(`${r.data?.created_count||0} invoice dibuat, ${r.data?.email_sent_count||0} email terkirim${mailFail?` (${mailFail} email gagal)`:''}; ${r.data?.skipped_count||0} dilewati${errN?`; ${errN} gagal`:''}.`,(errN||mailFail)?'error':'success');
+          const mailFail=r.data?.email_failed_count||0;this.toast(`${r.data?.created_count||0} invoice dibuat, ${r.data?.email_sent_count||0} email terkirim${mailFail?` (${mailFail} email gagal${r.data?.email_error?': '+r.data.email_error:''})`:''}; ${r.data?.skipped_count||0} dilewati${errN?`; ${errN} gagal`:''}.`,(errN||mailFail)?'error':'success');
           await this.loadAdminInvoices();
         }catch(err){this.toast(err.message||'Invoice generation failed.','error');if(b){b.disabled=false;b.textContent='Generate Invoices';}}
       });
@@ -4157,7 +4157,7 @@ App.openBatchForm = function(row=null){
   const view={shown:false,batchId:'',loading:false};
   const ALL='__ALL__';
 
-  const rowHtml=x=>`<tr><td><strong>${esc(x.name)}</strong><div class="muted">${esc(x.student_id)} • ${esc(x.email)}</div></td><td><select class="input" onchange="App.changeStudentStatus('${attr(x.enrollment_id)}',this.value)">${['ACTIVE','INACTIVE','COMPLETED','CANCELLED'].map(s=>`<option value="${s}" ${x.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td>${x.month}${x.months_total?`<div class="muted">dari ${x.months_total} bulan</div>`:''}</td><td>${x.meeting}${x.meetings_total?`/${x.meetings_total}`:''}<div class="muted">pertemuan</div></td><td><span class="tag ${x.completion_status==='COMPLETED'?'success':''}">${esc(x.completion_status)}</span>${x.months_total?`<div class="muted">${x.months_completed||0}/${x.months_total} bulan selesai</div>`:''}</td><td><button class="btn btn-light" onclick="App.openStudentDetail('${attr(x.student_id)}')">Detail</button></td></tr>`;
+  const rowHtml=x=>`<tr><td><strong>${esc(x.name)}</strong><div class="muted">${esc(x.student_id)} • ${esc(x.email)}</div></td><td><select class="input" onchange="App.changeStudentStatus('${attr(x.enrollment_id)}',this.value)">${['ACTIVE','INACTIVE','COMPLETED','CANCELLED'].map(s=>`<option value="${s}" ${x.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td>${x.month}${x.months_total?`<div class="muted">dari ${x.months_total} bulan</div>`:''}</td><td>${x.meeting}${x.meetings_total?`/${x.meetings_total}`:''}<div class="muted">pertemuan</div></td><td><span class="tag ${x.completion_status==='COMPLETED'?'success':''}">${esc(x.completion_status)}</span>${x.months_total?`<div class="muted">${x.months_completed||0}/${x.months_total} bulan selesai</div>`:''}</td><td><button class="btn btn-light" onclick="App.openStudentEdit('${attr(x.student_id)}')"><i class="bi bi-pencil-square"></i> Edit</button></td></tr>`;
 
   const batchName=id=>id===ALL?'Semua batch':((App.adminData.batches||[]).find(b=>String(b.id)===String(id))||{}).name||'';
 
@@ -4275,12 +4275,12 @@ App.openBatchForm = function(row=null){
     const oldAdminGroup=document.querySelector('#adminSidebar .nav-group');
     if(oldAdminGroup&&!panel('admin-view-tutors')){
       oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-owner-nav" data-owner-only><div class="nav-label">Business & Analytics</div><button class="side-link" data-admin-route="tutors"><i class="bi bi-person-video3"></i>Tutors</button><button class="side-link" data-admin-route="package-credits"><i class="bi bi-ticket-perforated"></i>Package Credits</button><button class="side-link" data-admin-route="assessments-v2"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="lesson-reports-v2"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="expenses-v2"><i class="bi bi-wallet"></i>Expenses</button><button class="side-link" data-admin-route="exports-v2"><i class="bi bi-file-earmark-arrow-down"></i>Report Center</button></div>
-      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button></div>`);
+      <div class="nav-group cgv-tutor-nav" data-tutor-only><div class="nav-label">Tutor Workspace</div><button class="side-link" data-admin-route="tutor-dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</button><button class="side-link" data-admin-route="tutor-sessions"><i class="bi bi-calendar2-week"></i>Sessions</button><button class="side-link" data-admin-route="tutor-students"><i class="bi bi-people"></i>My Students</button><button class="side-link" data-admin-route="tutor-materials"><i class="bi bi-journal-text"></i>Materials</button><button class="side-link" data-admin-route="tutor-assignments"><i class="bi bi-clipboard-check"></i>Assignments</button><button class="side-link" data-admin-route="tutor-assessments"><i class="bi bi-ui-checks"></i>Assessments</button><button class="side-link" data-admin-route="tutor-review"><i class="bi bi-inbox"></i>Review Queue</button><button class="side-link" data-admin-route="tutor-reports"><i class="bi bi-journal-richtext"></i>Lesson Reports</button><button class="side-link" data-admin-route="tutor-monthly"><i class="bi bi-award"></i>Monthly Reports</button></div>`);
       oldAdminGroup.insertAdjacentHTML('afterend',`<div class="nav-group cgv-account-nav"><button class="side-link" onclick="App.openAdminPasswordV2()"><i class="bi bi-key"></i>Change Password</button></div>`);
       const main=document.querySelector('#adminShell .admin-main');
       main?.insertAdjacentHTML('beforeend',[
         'tutors','package-credits','assessments-v2','lesson-reports-v2','expenses-v2','exports-v2',
-        'tutor-dashboard','tutor-sessions','tutor-students','tutor-materials','tutor-assignments','tutor-assessments','tutor-review','tutor-reports'
+        'tutor-dashboard','tutor-sessions','tutor-students','tutor-materials','tutor-assignments','tutor-assessments','tutor-review','tutor-reports','tutor-monthly'
       ].map(x=>`<section id="admin-view-${x}" class="view"></section>`).join(''));
     }
   }
@@ -4490,7 +4490,8 @@ App.openBatchForm = function(row=null){
     'tutor-assignments':['Assignments','Buat dan distribusikan tugas.',()=>App.loadTutorAssignmentsV2()],
     'tutor-assessments':['My Assessments','Buat asesmen untuk kelompok yang diampu.',()=>App.loadV2Assessments(true)],
     'tutor-review':['Review Queue','Periksa submission dan berikan feedback.',()=>App.loadTutorReviewV2()],
-    'tutor-reports':['Lesson Reports','Catat laporan setiap sesi.',()=>App.loadTutorReportsV2()]
+    'tutor-reports':['Lesson Reports','Catat laporan setiap sesi.',()=>App.loadTutorReportsV2()],
+    'tutor-monthly':['Monthly Reports','Input nilai bulanan dan assign achievement siswa.',()=>App.loadTutorMonthlyV45()]
   };
   App.openAdminRoute=async function(name='overview'){
     injectStructure();
@@ -4933,6 +4934,136 @@ document.addEventListener('DOMContentLoaded',()=>App.init());
     if(!desc&&!list.length)return '';
     return `<section class="cgv-card v44-student-content">${desc?`<div class="v44-instr"><strong>Instruksi</strong><div class="v44-text">${esc(desc)}</div></div>`:''}${list.map(c=>`<div class="v44-student-blk">${c.title?`<h4>${esc(c.title)}</h4>`:''}${c.type==='TEXT'?`<div class="v44-text">${esc(c.text)}</div>`:c.type==='AUDIO'?`<audio controls controlsList="nodownload" src="${attr(c.src||c.url)}" style="width:100%"></audio>`:`<img class="v44-img" src="${attr(c.src||c.url)}" alt="${attr(c.title||'')}">`}</div>`).join('')}</section>`;
   };
+})();
+
+/* ===================== COGNIORA V45 PATCH: Students (edit) + Report (nilai & achievement) + Monthly Reports tutor ===================== */
+(function(){
+  const esc=s=>App.escape(s==null?'':String(s));
+  const attr=s=>App.escapeAttr(s==null?'':String(s));
+  const L5=['Listening','Speaking','Reading','Writing','Grammar'];
+  const isTutor=()=>String(App.currentAdmin&&App.currentAdmin.role||'OWNER').toUpperCase()==='TUTOR';
+  // Owner memakai namespace admin.*, tutor memakai tutor.* (dibatasi ke batch yang diampu di backend).
+  const A=()=>isTutor()
+    ?{students:'tutor.students',reports:'tutor.reports',save:'tutor.report.save',ach:'tutor.report.achievements',assign:'tutor.report.achievement.assign',revoke:'tutor.report.achievement.revoke'}
+    :{students:'admin.students',reports:'admin.reports',save:'admin.report.save',ach:'admin.report.achievements',assign:'admin.report.achievement.assign',revoke:'admin.report.achievement.revoke'};
+  const api=async(action,data)=>{
+    const r=await App.call(action,data||{},App.adminToken,{bypassCache:true});
+    if(!r||!r.success)throw new Error(App.friendlyError?App.friendlyError(r):(r&&r.message)||'Request failed');
+    return r.data;
+  };
+  const st={students:[],rows:[],root:'',batch:''};
+
+  // ---------- 1) Panel Students: kolom Action = Edit data siswa ----------
+  App.openStudentEdit=function(studentId){
+    const x=(App.adminData.students||[]).find(r=>String(r.student_id)===String(studentId));
+    if(!x){App.toast('Data siswa tidak ditemukan. Muat ulang daftar siswa.','error');return;}
+    App.modalLocked=false;App.modalTitle('Edit Student');
+    App.modalBody(`<form id="studentEditFormV45"><div class="form-group"><label>Student ID</label><input class="input" value="${attr(x.student_id)}" disabled></div><div class="form-group"><label>Nama lengkap</label><input class="input" name="name" value="${attr(x.name)}" required minlength="2" maxlength="120"></div><div class="form-group"><label>Email</label><input class="input" type="email" name="email" value="${attr(x.email)}" required></div><div class="form-group"><label>Nomor WhatsApp</label><input class="input" name="phone" value="${attr(x.phone)}" required></div><p class="muted" style="margin:0 0 12px">Status enrollment diubah lewat dropdown Status. Achievement diberikan dari menu Reports setelah nilai bulanan diinput.</p><button class="btn btn-primary" type="submit" id="studentEditSaveV45">Simpan</button></form>`);
+    App.openModal();
+    document.getElementById('studentEditFormV45').addEventListener('submit',async e=>{
+      e.preventDefault();
+      const f=Object.fromEntries(new FormData(e.currentTarget).entries());
+      App.setButton('studentEditSaveV45',true,'Menyimpan...');
+      try{
+        await api('admin.student.update',{student_id:x.student_id,name:f.name,email:f.email,phone:f.phone});
+        App.invalidateCache('admin.students');App.closeModal();App.toast('Data siswa diperbarui.','success');
+        if(App.showAdminStudents)await App.showAdminStudents(true);
+      }catch(err){App.toast(err.message,'error');App.setButton('studentEditSaveV45',false,'Simpan');}
+    });
+  };
+  App.openStudentDetail=App.openStudentEdit; // pemanggil lama diarahkan ke form edit
+
+  // ---------- 2) Report: nilai bulanan + assign achievement ----------
+  async function loadMonthly(rootId){
+    const root=document.getElementById(rootId);if(!root)return;
+    st.root=rootId;
+    root.innerHTML='<div class="admin-panel"><div class="admin-empty">Memuat report...</div></div>';
+    try{
+      const [students,rows]=await Promise.all([api(A().students,{}),api(A().reports,{})]);
+      st.students=(students||[]).filter(x=>x.status!=='CANCELLED');
+      st.rows=(rows||[]).slice().sort((a,b)=>String(a.student_name||'').localeCompare(String(b.student_name||''))||(a.month-b.month));
+      renderMonthly();
+    }catch(e){root.innerHTML=`<div class="admin-panel"><div class="admin-empty">${esc(e.message||'Gagal memuat report.')}</div></div>`;}
+  }
+  function renderMonthly(){
+    const root=document.getElementById(st.root);if(!root)return;
+    const batches=[...new Map(st.students.map(x=>[x.batch_id,x.batch_name])).entries()];
+    if(st.batch&&!batches.some(b=>b[0]===st.batch))st.batch='';
+    const rows=st.rows.filter(x=>!st.batch||String(x.batch_id)===String(st.batch));
+    root.innerHTML=`<div class="admin-panel"><div class="admin-panel-head"><div><h2>Learning Reports</h2><p>Input nilai bulanan dan feedback. Setelah nilai disimpan, assign achievement bulan tersebut.</p></div><div class="admin-actions"><select class="input" id="v45RepBatch" style="min-width:170px" onchange="App.v45FilterBatch(this.value)"><option value="">Semua batch</option>${batches.map(b=>`<option value="${attr(b[0])}" ${b[0]===st.batch?'selected':''}>${esc(b[1]||b[0])}</option>`).join('')}</select><button class="btn btn-primary" onclick="App.openReportFormV45()">Input Report</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Month</th>${L5.map(x=>`<th>${x}</th>`).join('')}<th>Average</th><th>Achievements</th><th>Action</th></tr></thead><tbody>${rows.map(x=>`<tr><td><strong>${esc(x.student_name||'-')}</strong><div class="muted">${esc(x.batch_name||'')}</div></td><td>${x.month}</td><td>${x.scores.listening}</td><td>${x.scores.speaking}</td><td>${x.scores.reading}</td><td>${x.scores.writing}</td><td>${x.scores.grammar}</td><td><strong>${x.average}</strong></td><td>${(x.achievements||[]).map(n=>`<span class="tag success">${esc(n)}</span>`).join(' ')||'<span class="muted">-</span>'}</td><td style="white-space:nowrap"><button class="btn btn-light" onclick="App.openReportFormV45('${attr(x.enrollment_id)}',${x.month})">Edit</button> <button class="btn btn-soft" onclick="App.openReportAchievementsV45('${attr(x.enrollment_id)}',${x.month})">Achievement</button></td></tr>`).join('')||'<tr><td colspan="11"><div class="admin-empty">Belum ada report.</div></td></tr>'}</tbody></table></div></div>`;
+  }
+  App.v45FilterBatch=function(v){st.batch=v||'';renderMonthly();};
+
+  App.openReportFormV45=function(enrollmentId,month){
+    if(!st.students.length){App.toast('Belum ada siswa untuk diinput nilainya.','error');return;}
+    const first=st.students.find(x=>x.enrollment_id===enrollmentId)||st.students[0];
+    const monthOpts=(stu,sel)=>{const n=Math.max(1,Number(stu&&stu.months_total||12));return Array.from({length:n},(_,i)=>`<option value="${i+1}" ${Number(sel)===i+1?'selected':''}>Month ${i+1}</option>`).join('');};
+    App.modalLocked=false;App.modalTitle('Monthly Report');
+    App.modalBody(`<form id="reportFormV45"><div class="form-group"><label>Student</label><select class="input" name="enrollment_id" id="v45Enr" required>${st.students.map(x=>`<option value="${attr(x.enrollment_id)}" ${x.enrollment_id===first.enrollment_id?'selected':''}>${esc(x.name)} — ${esc(x.batch_name||'')}</option>`).join('')}</select></div><div class="form-group"><label>Month</label><select class="input" name="month" id="v45Month">${monthOpts(first,month||1)}</select></div><div class="score-grid">${L5.map(x=>`<div class="score-card"><label>${x}</label><input class="input" type="number" min="0" max="100" name="${x.toLowerCase()}" value="0"></div>`).join('')}</div>${L5.map(x=>`<div class="form-group"><label>${x} Feedback</label><textarea class="input" name="${x.toLowerCase()}_feedback" rows="2"></textarea></div>`).join('')}<div class="form-group"><label>General Feedback</label><textarea class="input" name="general_feedback" rows="3"></textarea></div><button class="btn btn-primary" type="submit" id="v45ReportSave">Save Report</button><p class="muted" style="margin:10px 0 0">Setelah disimpan, Anda dapat langsung meng-assign achievement untuk bulan ini.</p></form>`);
+    App.openModal();
+    const form=document.getElementById('reportFormV45');
+    const fill=()=>{ // isi ulang dari report yang sudah ada agar edit tidak mengosongkan nilai
+      const enr=form.enrollment_id.value,m=Number(form.month.value);
+      const r=st.rows.find(x=>x.enrollment_id===enr&&Number(x.month)===m);
+      L5.forEach(x=>{const k=x.toLowerCase();form[k].value=r?r.scores[k]:0;form[k+'_feedback'].value=r?(r.feedback[k]||''):'';});
+      form.general_feedback.value=r?(r.general_feedback||''):'';
+    };
+    form.enrollment_id.addEventListener('change',()=>{const stu=st.students.find(x=>x.enrollment_id===form.enrollment_id.value);form.month.innerHTML=monthOpts(stu,1);fill();});
+    form.month.addEventListener('change',fill);
+    fill();
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const f=Object.fromEntries(new FormData(form).entries());
+      App.setButton('v45ReportSave',true,'Saving...');
+      try{
+        await api(A().save,f);
+        App.closeModal();App.toast('Report saved.','success');
+        await loadMonthly(st.root);
+        await App.openReportAchievementsV45(f.enrollment_id,Number(f.month),true);
+      }catch(err){App.toast(err.message,'error');App.setButton('v45ReportSave',false,'Save Report');}
+    });
+  };
+
+  function renderAch(d,reopen){
+    const none=!d.achievements.length;
+    const rows=d.achievements.map(a=>{
+      const here=a.awarded&&Number(a.awarded_month)===Number(d.month);
+      const status=a.awarded?`<span class="tag success">Sudah diberikan${here?'':` (Month ${a.awarded_month})`}</span>`:(a.suggested?'<span class="tag">Disarankan bulan ini</span>':'<span class="muted">Belum diberikan</span>');
+      const btn=a.awarded?(here?`<button class="btn btn-light" onclick="App.v45AchAction('${attr(d.enrollment_id)}',${d.month},'${attr(a.id)}',false)">Hapus</button>`:''):`<button class="btn btn-primary" ${d.has_report?'':'disabled'} onclick="App.v45AchAction('${attr(d.enrollment_id)}',${d.month},'${attr(a.id)}',true)">Assign</button>`;
+      return `<tr><td><strong>${esc(a.name)}</strong><div class="muted wrap-cell">${esc(a.description||'')}</div></td><td>${status}</td><td style="white-space:nowrap">${btn}</td></tr>`;
+    }).join('');
+    const html=`<div class="muted" style="margin-bottom:10px"><strong>${esc(d.student_name||'')}</strong> • Month ${d.month} ${d.month_completed?'<span class="tag success">Pertemuan bulan ini lengkap</span>':'<span class="tag">Pertemuan belum lengkap</span>'}</div>${d.has_report?'':`<div class="admin-empty" style="margin-bottom:10px">Input nilai Month ${d.month} terlebih dahulu sebelum meng-assign achievement.</div>`}${none?`<div class="admin-empty">Belum ada achievement untuk batch ini. ${isTutor()?'Minta Owner membuatnya di menu Achievements.':'Buat di menu Achievements.'}</div>`:`<div class="table-wrap"><table class="data-table"><thead><tr><th>Achievement</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`}<div style="margin-top:14px;text-align:right"><button class="btn btn-light" onclick="App.closeModal()">Selesai</button></div>`;
+    App.modalLocked=false;App.modalTitle('Assign Achievement');App.modalBody(html);
+    if(reopen)App.openModal();
+  }
+  App.openReportAchievementsV45=async function(enrollmentId,month,afterSave){
+    try{
+      const d=await api(A().ach,{enrollment_id:enrollmentId,month});
+      if(afterSave&&!d.achievements.length)return; // batch tanpa achievement: tidak perlu langkah ini
+      renderAch(d,true);
+    }catch(e){App.toast(e.message,'error');}
+  };
+  App.v45AchAction=async function(enrollmentId,month,achievementId,assign){
+    try{
+      const r=await api(assign?A().assign:A().revoke,{enrollment_id:enrollmentId,month,achievement_id:achievementId});
+      App.toast(assign?(r.already_awarded?'Achievement sudah diberikan sebelumnya.':'Achievement diberikan.'):'Achievement dihapus.','success');
+      renderAch(await api(A().ach,{enrollment_id:enrollmentId,month}),false);
+      if(st.root&&document.getElementById(st.root)){ // segarkan tabel di belakang modal
+        try{st.rows=(await api(A().reports,{})).slice().sort((a,b)=>String(a.student_name||'').localeCompare(String(b.student_name||''))||(a.month-b.month));renderMonthly();}catch(_){}
+      }
+    }catch(e){App.toast(e.message,'error');}
+  };
+
+  // ---------- 3) Invoice: kirim ulang email ----------
+  App.resendInvoiceEmailV45=async function(invoiceId){
+    if(!confirm('Kirim ulang email invoice ke siswa?'))return;
+    try{const r=await api('admin.invoice.resendEmail',{invoice_id:invoiceId});App.toast('Email invoice terkirim ke '+r.to+'.','success');}
+    catch(e){App.toast(e.message,'error');}
+  };
+
+  App.loadAdminReports=function(){return loadMonthly('admin-view-reports');};
+  App.openReportForm=function(){return App.openReportFormV45();};
+  App.loadTutorMonthlyV45=function(){return loadMonthly('admin-view-tutor-monthly');};
 })();
   </script>
 </body>

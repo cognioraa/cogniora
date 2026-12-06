@@ -166,9 +166,29 @@ function tutorStudents_(token, filters) {
   var batches={}; sheetToObjects_("Data_Batch").forEach(function(b){batches[b.ID_Batch]=b;});
   return sheetToObjects_("Data_Enrollment").filter(function(e){return ids.indexOf(e.ID_Batch)>=0 && (!filters.batch_id||e.ID_Batch===filters.batch_id) && (!filters.status||e.Status===filters.status);}).map(function(e){
     var s=findOne_("Data_Siswa","ID_Siswa",e.ID_Siswa), b=batches[e.ID_Batch];
-    return {enrollment_id:e.ID_Enrollment,student_id:e.ID_Siswa,name:s&&s.Nama_Lengkap,email:s&&s.Email,phone:s&&s.Nomor_WA,batch_id:e.ID_Batch,batch_name:b&&b.Nama_Batch,program_id:b&&b.ID_Program,level:b&&b.Level,status:e.Status};
+    return {enrollment_id:e.ID_Enrollment,student_id:e.ID_Siswa,name:s&&s.Nama_Lengkap,email:s&&s.Email,phone:s&&s.Nomor_WA,batch_id:e.ID_Batch,batch_name:b&&b.Nama_Batch,program_id:b&&b.ID_Program,level:b&&b.Level,status:e.Status,months_total:b?Number(b.Durasi_Bulan||0):0};
   }).sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""));});
 }
+
+// V45: nilai bulanan + achievement untuk tutor (dibatasi ke batch yang diampu).
+function tutorReports_(token, data) {
+  var ctx = v2TutorOrOwner_(token);
+  var rows = adminReports_(token, data || {});
+  if (ctx.role === "OWNER") return rows;
+  var ids = tutorAssignedBatchIds_(ctx.userId);
+  return rows.filter(function(x) { return ids.indexOf(String(x.batch_id || "")) >= 0; });
+}
+
+function tutorSaveReport_(token, data) {
+  var ctx = v2TutorOrOwner_(token), e = findOne_("Data_Enrollment", "ID_Enrollment", String((data && data.enrollment_id) || ""));
+  require_(e, "NOT_FOUND", "Enrollment not found.");
+  requireTutorBatch_(ctx, e.ID_Batch);
+  return adminSaveReport_(token, data);
+}
+
+function tutorReportAchievements_(token, data) { return reportAchievementOptions_(v2TutorOrOwner_(token), data); }
+function tutorAssignReportAchievement_(token, data) { return assignReportAchievement_(v2TutorOrOwner_(token), data); }
+function tutorRevokeReportAchievement_(token, data) { return revokeReportAchievement_(v2TutorOrOwner_(token), data); }
 
 function tutorSaveAttendance_(token, data) {
   var ctx = v2TutorOrOwner_(token), schedule=findOne_("Data_Schedule","ID_Schedule",String(data.schedule_id||""));

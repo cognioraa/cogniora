@@ -23,6 +23,7 @@ function handleApiPayload_(action,data,sessionToken,apiKey) {
 function doPost(e) {
   try {
     var payload=e&&e.postData&&e.postData.contents?parseJson_(e.postData.contents):{};
+    setRequestPortalUrl_(payload.portal_url); // V45: URL portal (Vercel) untuk tautan di email
     return handleApiResponse_(String(payload.action||""),payload.data||{},payload.session_token||"",payload.api_key||"");
   } catch(err) { return jsonResponse_(errorPayload_(err)); }
 }
@@ -94,6 +95,7 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="admin.students") return adminStudents_(sessionToken,data);
   if(action==="admin.student.detail") return adminStudentDetail_(sessionToken,data.student_id);
   if(action==="admin.student.status") return adminSetEnrollmentStatus_(sessionToken,data);
+  if(action==="admin.student.update") return adminUpdateStudent_(sessionToken,data);
   if(action==="admin.materials") return adminMaterials_(sessionToken,data);
   if(action==="admin.material.save") return adminSaveMaterial_(sessionToken,data);
   if(action==="admin.material.assign") return adminAssignMaterialToBatch_(sessionToken,data);
@@ -125,6 +127,10 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="admin.achievements") return adminAchievements_(sessionToken);
   if(action==="admin.achievement.save") return adminSaveAchievement_(sessionToken,data);
   if(action==="admin.achievement.award") return awardAchievement_(sessionToken,data);
+  if(action==="admin.report.achievements") return adminReportAchievements_(sessionToken,data);
+  if(action==="admin.report.achievement.assign") return adminAssignReportAchievement_(sessionToken,data);
+  if(action==="admin.report.achievement.revoke") return adminRevokeReportAchievement_(sessionToken,data);
+  if(action==="admin.invoice.resendEmail") return adminResendInvoiceEmail_(sessionToken,data);
   if(action==="admin.certificates") return adminCertificates_(sessionToken);
   if(action==="admin.learningTopics") return adminLearningTopics_(sessionToken,data);
   if(action==="admin.learningTopic.save") return adminSaveLearningTopic_(sessionToken,data);
@@ -174,6 +180,11 @@ function handleInternalAction_(action,data,sessionToken) {
   if(action==="tutor.assignment.assign") return tutorAssignAssignment_(sessionToken,data);
   if(action==="tutor.sessions") return tutorSessions_(sessionToken,data);
   if(action==="tutor.students") return tutorStudents_(sessionToken,data);
+  if(action==="tutor.reports") return tutorReports_(sessionToken,data);
+  if(action==="tutor.report.save") return tutorSaveReport_(sessionToken,data);
+  if(action==="tutor.report.achievements") return tutorReportAchievements_(sessionToken,data);
+  if(action==="tutor.report.achievement.assign") return tutorAssignReportAchievement_(sessionToken,data);
+  if(action==="tutor.report.achievement.revoke") return tutorRevokeReportAchievement_(sessionToken,data);
   if(action==="tutor.attendance.save") return tutorSaveAttendance_(sessionToken,data);
   if(action==="tutor.lessonReports") return tutorLessonReports_(sessionToken,data);
   if(action==="tutor.lessonReport.save") return tutorSaveLessonReport_(sessionToken,data);

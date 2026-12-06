@@ -25,7 +25,7 @@ var COGNIORA_SCHEMA = {
   Data_Payment: ["ID_Payment","ID_Invoice","ID_Enrollment","Nominal","Payment_Method","Proof_Drive_File_ID","Submitted_At","Status","Approved_By","Approved_At","Rejection_Reason"],
   Data_Report: ["ID_Report","ID_Enrollment","Month_No","Listening","Speaking","Reading","Writing","Grammar","Average","Listening_Feedback","Speaking_Feedback","Reading_Feedback","Writing_Feedback","Grammar_Feedback","General_Feedback","Updated_By","Updated_At"],
   Data_Achievement: ["ID_Achievement","Nama_Achievement","Description","Icon_File_ID","Type","Requirement_Type","Requirement_Value","Status","Created_At","Created_By","ID_Batch"],
-  Student_Achievement: ["ID_Student_Achievement","ID_Enrollment","ID_Achievement","Awarded_At","Awarded_By","Source","Note"],
+  Student_Achievement: ["ID_Student_Achievement","ID_Enrollment","ID_Achievement","Awarded_At","Awarded_By","Source","Note","Month_No"],
   Data_Certificate: ["ID_Certificate","ID_Enrollment","No_Sertifikat","Verification_Code","Issue_Date","File_ID","File_URL","Status","Version","Generated_At","Generated_By"],
   Certificate_History: ["ID_History","ID_Certificate","Version","Action","Previous_File_ID","New_File_ID","Reason","Performed_By","Performed_At"],
   Terms_Versions: ["Terms_ID","Version","Effective_Date","Title","Content_URL","Status","Created_At"],
@@ -51,6 +51,8 @@ var COGNIORA_SCHEMA = {
   Data_Expenses: ["ID_Expense","Expense_Date","Category","Description","Amount","Payment_Method","Receipt_File_ID","Created_By","Created_At","Updated_At"],
   Data_Notifications: ["ID_Notification","Recipient_ID","Recipient_Role","Title","Message","Link_Route","Is_Read","Created_At","Read_At"],
   Data_Export_Log: ["ID_Export","Report_Type","Filters_JSON","File_ID","File_Name","Format","Generated_By","Generated_At","Status"],
+  // V45: jejak pengiriman email (SENT/FAILED + alasan) agar kegagalan email tidak lagi tersembunyi.
+  Email_Log: ["ID_Email","Sent_At","To_Email","Subject","Email_Type","Status","Error_Message","Quota_Remaining"],
   Data_Export_Queue: ["ID_Queue","Report_Type","Filters_JSON","Format","Requested_By","Status","Result_File_ID","Error_Message","Created_At","Updated_At"]
 };
 
@@ -116,7 +118,8 @@ var COGNIORA_NORMALIZE_COLUMNS = {
   Batch_Tutor_Assignment:    { Start_Date: "date", End_Date: "date", Assigned_At: "datetime" },
   Data_Lesson_Report:        { Created_At: "datetime", Updated_At: "datetime" },
   Data_Assessment:           { Created_At: "datetime", Updated_At: "datetime" },
-  Data_Export_Log:           { Generated_At: "datetime" }
+  Data_Export_Log:           { Generated_At: "datetime" },
+  Email_Log:                 { Sent_At: "datetime" }
 };
 
 

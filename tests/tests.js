@@ -371,6 +371,102 @@ const F = () => build(dir ? { dir } : {});
   check('T14n', 'Hapus soal mengurangi jumlah soal assessment', f.call('adminAssessmentQuestions_', f.tok.owner, { assessment_id: asm.id }).length === 1, '');
 }
 
+// ===================== V45: edit siswa, achievement dari Report, tutor, email =====================
+{
+  const f = F();
+  const owner = f.tok.owner, t1 = f.tok.t1, t2 = f.tok.t2;
+  // T45a: edit data siswa
+  const upd = f.try('adminUpdateStudent_', owner, { student_id: 'STU1', name: '  Siti   Aminah ', email: 'SITI.A@x.com', phone: '0813-111' });
+  const stu = f.call('findOne_', 'Data_Siswa', 'ID_Siswa', 'STU1');
+  const dupE = f.try('adminUpdateStudent_', owner, { student_id: 'STU1', name: 'Siti', email: 'S2@x.com', phone: '081234567' });
+  const legacyPhone = f.try('adminUpdateStudent_', owner, { student_id: 'STU2', name: 'Budi Santoso', email: 's2@x.com', phone: '0812' });
+  const badPhone = f.try('adminUpdateStudent_', owner, { student_id: 'STU2', name: 'Budi', email: 's2@x.com', phone: 'abc' });
+  const badE = f.try('adminUpdateStudent_', owner, { student_id: 'STU1', name: 'Siti', email: 'bukan-email', phone: '0812' });
+  const noAuth = f.try('adminUpdateStudent_', f.tok.s1, { student_id: 'STU1', name: 'X', email: 'x@x.com', phone: '0812' });
+  check('T45a', 'Edit siswa: nama dirapikan, email dinormalkan; email ganda/tidak valid dan non-admin ditolak',
+    upd.ok && stu.Nama_Lengkap === 'Siti Aminah' && stu.Email === 'siti.a@x.com' && stu.Nomor_WA === '0813-111' && !dupE.ok && /sudah dipakai/.test(dupE.msg) && !badE.ok && !noAuth.ok && legacyPhone.ok && !badPhone.ok,
+    JSON.stringify({ n: stu.Nama_Lengkap, e: stu.Email, dup: dupE.msg, bad: badE.msg, legacy: legacyPhone.ok }));
+
+  // T45b: achievement tidak lagi otomatis
+  const ach = f.call('adminSaveAchievement_', owner, { batch_id: 'BAT-A', name: 'Month 1 Complete', type: 'AUTOMATIC', requirement_type: 'MONTH_COMPLETED', requirement_value: '1', status: 'ACTIVE' });
+  const ach2 = f.call('adminSaveAchievement_', owner, { batch_id: 'BAT-A', name: 'Star Speaker', type: 'MANUAL', status: 'ACTIVE' });
+  const achB = f.call('adminSaveAchievement_', owner, { batch_id: 'BAT-B', name: 'Other Batch', type: 'MANUAL', status: 'ACTIVE' });
+  f.call('recalculateEnrollmentState_', 'ENR1');
+  check('T45b', 'Tidak ada achievement yang diberikan otomatis setelah recalculate', f.call('sheetToObjects_', 'Student_Achievement').length === 0, '');
+
+  // T45c: assign wajib setelah nilai bulan itu diinput
+  const noRep = f.try('assignReportAchievement_', { role: 'OWNER', userId: 'ADM-OWNER' }, { enrollment_id: 'ENR1', month: 1, achievement_id: ach.id_achievement || ach.id });
+  const achId = ach.id_achievement || ach.id, ach2Id = ach2.id_achievement || ach2.id, achBId = achB.id_achievement || achB.id;
+  f.call('adminSaveReport_', owner, { enrollment_id: 'ENR1', month: 1, listening: 80, speaking: 80, reading: 80, writing: 80, grammar: 80 });
+  const opts = f.call('adminReportAchievements_', owner, { enrollment_id: 'ENR1', month: 1 });
+  const asg = f.call('adminAssignReportAchievement_', owner, { enrollment_id: 'ENR1', month: 1, achievement_id: achId });
+  const asg2 = f.call('adminAssignReportAchievement_', owner, { enrollment_id: 'ENR1', month: 1, achievement_id: achId });
+  const wrongBatch = f.try('adminAssignReportAchievement_', owner, { enrollment_id: 'ENR1', month: 1, achievement_id: achBId });
+  const badMonth = f.try('adminAssignReportAchievement_', owner, { enrollment_id: 'ENR1', month: 9, achievement_id: achId });
+  const rows = f.call('adminReports_', owner, {});
+  check('T45c', 'Assign achievement: ditolak sebelum nilai diinput; setelahnya berhasil, idempoten, hanya achievement batch yang sama',
+    !noRep.ok && /Input nilai/.test(noRep.msg) && opts.has_report && opts.achievements.length === 2 && opts.achievements.find(a => a.id === achId).suggested === true
+      && asg.awarded === true && asg2.already_awarded === true && !wrongBatch.ok && !badMonth.ok,
+    JSON.stringify({ noRep: noRep.msg, opts: opts.achievements.map(a => a.name), wrongBatch: wrongBatch.msg }));
+  check('T45d', 'Tabel Report membawa nama achievement bulan itu; bulan tersimpan di Month_No',
+    rows.length === 1 && rows[0].achievements.join() === 'Month 1 Complete' && Number(f.call('sheetToObjects_', 'Student_Achievement')[0].Month_No) === 1,
+    JSON.stringify(rows[0] && rows[0].achievements));
+
+  // T45e: revoke
+  f.call('adminRevokeReportAchievement_', owner, { enrollment_id: 'ENR1', achievement_id: achId });
+  const revAgain = f.try('adminRevokeReportAchievement_', owner, { enrollment_id: 'ENR1', achievement_id: achId });
+  check('T45e', 'Hapus achievement berhasil; hapus ulang ditolak', f.call('sheetToObjects_', 'Student_Achievement').length === 0 && !revAgain.ok, revAgain.msg || '');
+
+  // T45f: tutor hanya batch yang diampu
+  const tSave = f.try('tutorSaveReport_', t1, { enrollment_id: 'ENR1', month: 2, listening: 70, speaking: 70, reading: 70, writing: 70, grammar: 70 });
+  const tSaveOther = f.try('tutorSaveReport_', t2, { enrollment_id: 'ENR1', month: 2, listening: 10, speaking: 10, reading: 10, writing: 10, grammar: 10 });
+  const tList1 = f.call('tutorReports_', t1, {}), tList2 = f.call('tutorReports_', t2, {});
+  const tAsg = f.try('tutorAssignReportAchievement_', t1, { enrollment_id: 'ENR1', month: 2, achievement_id: ach2Id });
+  const tAsgOther = f.try('tutorAssignReportAchievement_', t2, { enrollment_id: 'ENR1', month: 2, achievement_id: ach2Id });
+  const tOpts = f.try('tutorReportAchievements_', t2, { enrollment_id: 'ENR1', month: 2 });
+  check('T45f', 'Tutor input nilai & assign achievement untuk batch sendiri; batch tutor lain ditolak dan daftar report terfilter',
+    tSave.ok && !tSaveOther.ok && tList1.length === 2 && tList2.length === 0 && tAsg.ok && !tAsgOther.ok && !tOpts.ok,
+    JSON.stringify({ l1: tList1.length, l2: tList2.length, other: tSaveOther.msg }));
+}
+
+// T45g-j: email (format, URL login, pencatatan, error jelas)
+{
+  const f = F(); const sent = [];
+  f.env.ctx.MailApp.sendEmail = o => { sent.push(o); };
+  f.env.ctx.MailApp.getRemainingDailyQuota = () => 50;
+  f.call('forgotPassword_', { email: 's1@x.com' });
+  const m = sent[0] || { body: '', htmlBody: '' };
+  const labels = (m.body.match(/^[^\n:]+?(?= +: )/gm) || []);
+  const colonCols = m.body.split('\n').filter(l => / : /.test(l)).map(l => l.indexOf(' : '));
+  check('T45g', 'Email reset: semua titik dua segaris (teks) dan kolom label HTML berlebar tetap; ada tautan login',
+    sent.length === 1 && colonCols.length >= 3 && colonCols.every(c => c === colonCols[0]) && /width:160px/.test(m.htmlBody) && /href="https?:\/\//.test(m.htmlBody),
+    JSON.stringify({ cols: colonCols, labels }));
+  const log = f.call('sheetToObjects_', 'Email_Log');
+  check('T45h', 'Pengiriman sukses tercatat di Email_Log (SENT, tipe RESET_PASSWORD)', log.length === 1 && log[0].Status === 'SENT' && log[0].Email_Type === 'RESET_PASSWORD' && Number(log[0].Quota_Remaining) === 49, JSON.stringify(log[0]));
+
+  // invoice: kolom titik dua sejajar antar blok & error terlihat
+  const r = f.call('adminGenerateBatchInvoices_', f.tok.owner, { batch_id: 'BAT-A', billing_month: '2026-12', due_date: '2026-12-05' });
+  const inv = sent.find(x => /Invoice/.test(x.subject)) || { body: '' };
+  const cols = inv.body.split('\n').filter(l => / : /.test(l)).map(l => l.indexOf(' : '));
+  check('T45i', 'Email invoice terkirim; titik dua segaris di seluruh baris', r.email_sent_count >= 1 && cols.length >= 4 && cols.every(c => c === cols[0]), JSON.stringify({ sent: r.email_sent_count, cols }));
+
+  f.env.ctx.MailApp.sendEmail = () => { throw new Error('You do not have permission to call MailApp.sendEmail. Required permissions: https://www.googleapis.com/auth/script.send_mail'); };
+  const r2 = f.call('adminGenerateBatchInvoices_', f.tok.owner, { batch_id: 'BAT-B', billing_month: '2026-12', due_date: '2026-12-05' });
+  const failLog = f.call('sheetToObjects_', 'Email_Log').filter(x => x.Status === 'FAILED');
+  // T45k: kirim ulang email invoice
+  f.env.ctx.MailApp.sendEmail = o => { sent.push(o); };
+  const invs = f.call('adminInvoices_', f.tok.owner, { status: 'ALL' });
+  const before = sent.length;
+  const rs = f.try('adminResendInvoiceEmail_', f.tok.owner, { invoice_id: invs[0].id });
+  f.call('updateObject_', 'Data_Invoice', 'ID_Invoice', invs[0].id, { Status: 'PAID' });
+  const rsPaid = f.try('adminResendInvoiceEmail_', f.tok.owner, { invoice_id: invs[0].id });
+  const rsTutor = f.try('adminResendInvoiceEmail_', f.tok.s1, { invoice_id: invs[0].id });
+  check('T45k', 'Kirim ulang email invoice: terkirim untuk invoice belum lunas; ditolak bila lunas atau bukan admin',
+    rs.ok && sent.length === before + 1 && !rsPaid.ok && !rsTutor.ok, JSON.stringify({ rs: rs.ok, paid: rsPaid.msg }));
+  check('T45j', 'Email gagal: alasan yang bisa ditindaklanjuti dikembalikan ke admin dan dicatat (bukan disembunyikan)',
+    r2.email_failed_count >= 1 && /authorizeEmail/.test(r2.email_error) && failLog.length >= 1 && /authorizeEmail/.test(failLog[0].Error_Message), r2.email_error);
+}
+
 const failed = results.filter(r => !r.pass);
 console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
 require('fs').writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 2));

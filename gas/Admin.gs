@@ -19,6 +19,27 @@ function adminStudentDetail_(token,studentId) {
   return {student:{id:s.ID_Siswa,name:s.Nama_Lengkap,email:s.Email,phone:s.Nomor_WA,status:s.Status_Akun,welcome_email_status:s.Welcome_Email_Status},enrollments:enroll.map(publicEnrollment_)};
 }
 
+// V45: kolom Action di panel Students = edit data siswa (nama, email, nomor WhatsApp).
+// Status enrollment tetap diubah lewat dropdown Status; achievement di-assign dari menu Report.
+function adminUpdateStudent_(token,data) {
+  var ctx=getAuthContext_(token,"ADMIN"); assertAdmin_(ctx);
+  data=data||{};
+  var s=findOne_("Data_Siswa","ID_Siswa",String(data.student_id||"")); require_(s,"NOT_FOUND","Student not found.");
+  var name=String(data.name==null?s.Nama_Lengkap:data.name).replace(/\s+/g," ").trim();
+  var email=normalizeEmail_(data.email==null?s.Email:data.email);
+  var phone=String(data.phone==null?s.Nomor_WA:data.phone).trim();
+  require_(name.length>=2&&name.length<=120,"VALIDATION_ERROR","Nama siswa wajib diisi (2-120 karakter).");
+  require_(validEmail_(email),"VALIDATION_ERROR","Email tidak valid.");
+  require_(phone===String(s.Nomor_WA||"").trim()||(phone.length>=6&&/^[0-9+()\-\s]+$/.test(phone)),"VALIDATION_ERROR","Nomor WhatsApp tidak valid."); // nomor lama yang tidak diubah tidak diblokir
+  var dup=sheetToObjects_("Data_Siswa").filter(function(x){return x.ID_Siswa!==s.ID_Siswa&&normalizeEmail_(x.Email)===email;})[0];
+  require_(!dup,"DUPLICATE_RECORD","Email sudah dipakai siswa lain.");
+  var changed=[]; if(name!==s.Nama_Lengkap) changed.push("nama"); if(email!==normalizeEmail_(s.Email)) changed.push("email"); if(phone!==String(s.Nomor_WA||"")) changed.push("WhatsApp");
+  updateObject_("Data_Siswa","ID_Siswa",s.ID_Siswa,{Nama_Lengkap:name,Email:email,Nomor_WA:phone,Updated_At:now_()});
+  invalidateStudentDashboardCache_(s.ID_Siswa);
+  audit_(ctx,"UPDATE_STUDENT","Data_Siswa",s.ID_Siswa,changed.length?("Diubah: "+changed.join(", ")):"Tidak ada perubahan","SUCCESS");
+  return {updated:true,student:{id:s.ID_Siswa,name:name,email:email,phone:phone}};
+}
+
 function adminSetEnrollmentStatus_(token,data) {
   var ctx=getAuthContext_(token,"ADMIN"), e=findOne_("Data_Enrollment","ID_Enrollment",String(data.enrollment_id||"")), status=String(data.status||"ACTIVE");
   require_(e,"NOT_FOUND","Enrollment not found."); require_(COGNIORA_ENUMS.ENROLLMENT_STATUS.indexOf(status)>=0,"VALIDATION_ERROR","Invalid enrollment status.");
